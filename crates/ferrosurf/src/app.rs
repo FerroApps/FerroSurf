@@ -63,6 +63,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         proxy: event_loop.create_proxy(),
         state: None,
         failed: None,
+        restart: None,
     };
     let result = event_loop.run_app(&mut app);
     // The event loop (and with it the Wayland/X11 connection) is gone now. Anything still
@@ -70,6 +71,14 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
     // worker would touch a dead connection and crash. The process is exiting anyway.
     if let Some(state) = app.state.take() {
         std::mem::forget(state);
+    }
+    // "Reiniciar para aplicar": the session is saved, the MCP endpoint (our single-instance
+    // marker) removed and Servo shut down, so the new version starts on a free profile.
+    if let Some((target, args)) = app.restart.take() {
+        match ferrosurf_update::spawn_restart(&target, &args) {
+            Ok(()) => log::info!("update: restarted into {}", target.display()),
+            Err(e) => log::error!("update: could not start {}: {e}", target.display()),
+        }
     }
     result?;
     if let Some(e) = app.failed {
@@ -84,6 +93,8 @@ pub struct App {
     proxy: EventLoopProxy<AppEvent>,
     state: Option<Running>,
     failed: Option<anyhow::Error>,
+    /// Binary and arguments to start once the event loop has exited (update restart).
+    restart: Option<(std::path::PathBuf, Vec<String>)>,
 }
 
 struct Running {
@@ -118,6 +129,10 @@ struct Running {
     plugin_scripts_key: Vec<(String, String)>,
     /// Last active tab reported to plugins.
     plugin_active: Option<(u64, String, String)>,
+    /// Set by "Reiniciar para aplicar": started after the event loop exits.
+    restart: Option<(std::path::PathBuf, Vec<String>)>,
+    /// Arguments for that restart (same profile, data folder and extensions).
+    restart_args: Vec<String>,
 }
 
 struct ScreenshotJob {
@@ -297,6 +312,8 @@ impl App {
         let mcp = McpHost::start(&runtime, &mut profile_data, wake.clone());
 
         let keymap = Keymap::new(&profile_data.settings.keybindings);
+        let profile_data_id =
+            (!profile_data.profile.ephemeral).then(|| profile_data.profile.id.clone());
         let mut running = Running {
             servo,
             delegate,
@@ -329,7 +346,14 @@ impl App {
             plugin_scripts: Vec::new(),
             plugin_scripts_key: Vec::new(),
             plugin_active: None,
+            restart: None,
+            restart_args: restart_args(&self.cli, &profile_data_id),
         };
+        running.shared.updater = crate::updater::Updater::start(
+            ferrosurf_core::paths::data_root(),
+            wake.clone(),
+            self.cli.screenshot.is_some(),
+        );
         running.shared.wake = Some(wake);
         running.shared.mcp_url = running.mcp.url();
         running.sync_extensions();
@@ -351,8 +375,9 @@ impl App {
         let restore = !self.cli.no_restore
             && self.cli.screenshot.is_none()
             && !running.profile.profile.ephemeral
-            && running.profile.settings.startup
-                == ferrosurf_core::settings::StartupBehavior::RestoreSession;
+            && (self.cli.restore_session
+                || running.profile.settings.startup
+                    == ferrosurf_core::settings::StartupBehavior::RestoreSession);
         let session = if restore {
             SessionState::load(&running.profile.paths.session())
         } else {
@@ -1234,6 +1259,19 @@ impl Running {
                 }
             }
             AppCmd::Quit => self.quit(event_loop),
+            AppCmd::RestartToUpdate => match self.shared.updater.restart_target() {
+                Some(target) => {
+                    log::info!("update: restarting into the new version");
+                    self.restart = Some((target, self.restart_args.clone()));
+                    self.quit(event_loop);
+                }
+                None => {
+                    self.shared
+                        .updater
+                        .restart_failed("no se encontró el ejecutable instalado");
+                    self.request_redraw_all();
+                }
+            },
             AppCmd::ExtensionsChanged => {
                 self.sync_extensions();
                 self.sync_plugin_scripts();
@@ -1497,6 +1535,7 @@ impl Running {
     /// Periodic housekeeping.
     fn maintenance(&mut self) {
         self.mcp.expire_pending();
+        self.shared.updater.tick();
         if self.last_session_save.elapsed() > Duration::from_secs(20) {
             self.save_session(false);
         }
@@ -1888,6 +1927,9 @@ impl ApplicationHandler<AppEvent> for App {
         }
         state.process_plugin_requests();
         state.sync_plugin_active_tab();
+        if state.shared.updater.poll_changed() {
+            state.request_redraw_all();
+        }
         if state.mcp.poll_assistant(&mut state.shared) || state.profile.downloads.active_count() > 0
         {
             state.request_redraw_all();
@@ -1941,6 +1983,9 @@ impl ApplicationHandler<AppEvent> for App {
         state.sync_plugin_active_tab();
         state.process_app_cmds(event_loop);
         let mut next = Instant::now() + Duration::from_secs(5);
+        if let Some(t) = state.shared.updater.next_check_at() {
+            next = next.min(t.max(Instant::now()));
+        }
         for w in &mut state.windows {
             if let Some(t) = w.wants_repaint_at() {
                 if t <= Instant::now() {
@@ -1963,6 +2008,7 @@ impl ApplicationHandler<AppEvent> for App {
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(state) = &mut self.state {
             state.quit(event_loop);
+            self.restart = state.restart.take();
         }
         // Shut Servo down while the display connection is still alive (windows and their
         // clipboards were destroyed in `quit`). Dropping it later, or not at all, crashes
@@ -2086,6 +2132,34 @@ pub fn open_external(target: &str) {
     }
 }
 
+/// Arguments of the browser started by "Reiniciar para aplicar": the same profile (`None` =
+/// guest), data folder and unpacked extensions, and the session restored whatever the
+/// startup setting. URLs from the command line are not repeated (they are in the session).
+fn restart_args(cli: &Cli, profile_id: &Option<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    match profile_id {
+        Some(id) => {
+            out.push("--profile".to_string());
+            out.push(id.clone());
+            out.push("--restore-session".to_string());
+        }
+        None => out.push("--guest".to_string()),
+    }
+    if let Some(dir) = &cli.data_dir {
+        out.push("--data-dir".to_string());
+        out.push(dir.display().to_string());
+    }
+    for dir in &cli.load_extension {
+        out.push("--load-extension".to_string());
+        out.push(dir.display().to_string());
+    }
+    if let Some(size) = &cli.window_size {
+        out.push("--window-size".to_string());
+        out.push(size.clone());
+    }
+    out
+}
+
 fn spawn_self(args: &[&str]) {
     match std::env::current_exe() {
         Ok(exe) => {
@@ -2099,3 +2173,38 @@ fn spawn_self(args: &[&str]) {
 
 /// Open a URL in the focused window (used by the MCP host for `browser_open_tab`).
 pub fn _unused(_d: Disposition) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_restart_keeps_the_profile_and_restores_the_session() {
+        let cli = Cli {
+            urls: vec!["https://example.com".into()],
+            profile: Some("Trabajo".into()),
+            data_dir: Some("/tmp/ferro home".into()),
+            load_extension: vec!["/ext/a".into()],
+            ..Cli::default()
+        };
+        assert_eq!(
+            restart_args(&cli, &Some("p-123".into())),
+            [
+                "--profile",
+                "p-123",
+                "--restore-session",
+                "--data-dir",
+                "/tmp/ferro home",
+                "--load-extension",
+                "/ext/a"
+            ]
+        );
+        assert_eq!(restart_args(&Cli::default(), &None), ["--guest"]);
+        // The arguments parse back.
+        let mut argv = vec!["ferrosurf".to_string()];
+        argv.extend(restart_args(&cli, &Some("p-123".into())));
+        let parsed = <Cli as clap::Parser>::try_parse_from(argv).unwrap();
+        assert!(parsed.restore_session && parsed.urls.is_empty());
+        assert_eq!(parsed.profile.as_deref(), Some("p-123"));
+    }
+}

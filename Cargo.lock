@@ -2329,6 +2329,7 @@ dependencies = [
  "ferrosurf-mcp",
  "ferrosurf-passwords",
  "ferrosurf-plugins",
+ "ferrosurf-update",
  "glow",
  "http",
  "image",
@@ -2455,6 +2456,23 @@ dependencies = [
  "url",
  "wasmi",
  "wat",
+ "zip",
+]
+
+[[package]]
+name = "ferrosurf-update"
+version = "0.4.0"
+dependencies = [
+ "fastrand",
+ "flate2",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
+ "ureq",
+ "url",
  "zip",
 ]
 

@@ -14,6 +14,7 @@ pub mod sidebar;
 pub mod tabs;
 pub mod theme;
 pub mod toolbar;
+pub mod updates;
 pub mod widgets;
 
 use std::sync::Arc;
@@ -46,6 +47,8 @@ pub struct SharedUi {
     pub mcp_approvals: Vec<crate::mcp_host::PendingApproval>,
     /// The user chose "allow for this session".
     pub mcp_trusted_session: bool,
+    /// The in-app updater (app-wide, not per profile).
+    pub updater: crate::updater::Updater,
 }
 
 impl SharedUi {
@@ -81,6 +84,7 @@ pub enum SettingsPage {
     Shortcuts,
     Import,
     Advanced,
+    Updates,
     About,
 }
 
@@ -313,6 +317,7 @@ pub fn draw(
             .frame(egui::Frame::new().fill(pal.border))
             .show_separator_line(false)
             .show(root, |_| {});
+        updates::banner(root, env, cmds);
         if vertical {
             egui::Panel::left("vtabs")
                 .resizable(true)
