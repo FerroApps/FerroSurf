@@ -2312,7 +2312,7 @@ checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
 name = "ferrosurf"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -2352,7 +2352,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2373,7 +2373,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-extensions"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "hex",
@@ -2391,7 +2391,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-mcp"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2411,7 +2411,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-passwords"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-plugin-sdk"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rmp-serde",
  "serde",
@@ -2439,7 +2439,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-plugins"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "ferrosurf-extensions",
  "ferrosurf-mcp",
@@ -2461,7 +2461,7 @@ dependencies = [
 
 [[package]]
 name = "ferrosurf-update"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "fastrand",
  "flate2",
