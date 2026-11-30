@@ -14,7 +14,7 @@ AI assistant.
 - `--data-dir <dir>` (or `FERROSURF_HOME`) for a throw-away profile root; `--load-extension <dir>`;
   `--mcp-stdio` bridges stdio to the running browser's MCP endpoint.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`.
-  Library crates alone (no Servo build): `-p ferrosurf-core -p ferrosurf-extensions -p ferrosurf-mcp`.
+  Library crates alone (no Servo build): `-p ferrosurf-core -p ferrosurf-extensions -p ferrosurf-mcp -p ferrosurf-update`.
 
 ## Architecture
 - `crates/ferrosurf-core` — profiles, settings, bookmarks, history (SQLite), session, downloads,
@@ -26,6 +26,11 @@ AI assistant.
 - `crates/ferrosurf-passwords` — Bitwarden CLI client, WebAuthn polyfill + passkey authenticator.
 - `crates/ferrosurf-mcp` — JSON-RPC, MCP HTTP server + stdio bridge, MCP client, browser tools,
   assistant loop (Anthropic / OpenAI-compatible).
+- `crates/ferrosurf-update` — in-app updater (no Servo/egui): GitHub `releases/latest` check
+  (ETag, `FERRO_RELEASE_API`), install-method detection, verified download (ureq, SHA-256),
+  safe tar.gz/zip extraction, atomic install with rollback into the `install.sh` layout or the
+  Windows zip folder. App glue: `updater.rs` (worker threads, schedule, `updater.json` in the
+  data root), `ui/updates.rs` (banner), Ajustes → Actualizaciones; restart = quit + respawn.
 - `crates/ferrosurf` — the app: `app.rs` (Servo, windows, engine events, MCP commands),
   `window.rs` (tabs, input, GL composition), `delegate.rs` (Servo callbacks → queued events),
   `internal_pages.rs` (`ferro://`, `ferro-extension://`), `ui/` (egui chrome).

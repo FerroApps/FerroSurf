@@ -64,6 +64,26 @@ curl -fsSL https://raw.githubusercontent.com/FerroApps/FerroSurf/main/install.sh
 
 Cada release incluye su `.sha256` para verificar la descarga.
 
+### Actualizaciones
+
+FerroSurf busca nuevas versiones en GitHub poco después de iniciar y luego cada 6 horas
+(se puede desactivar en **Ajustes → Actualizaciones**, donde también está «Buscar
+actualizaciones»). Si hay una versión nueva aparece un aviso bajo la barra de herramientas:
+**Actualizar**, **Novedades** o **×** (no volver a avisar de esa versión).
+
+- **Instalado con `install.sh`** (Linux) o **desde el zip** (Windows, en una carpeta con
+  permiso de escritura): FerroSurf descarga la versión, comprueba su `.sha256`, extrae el
+  archivo de forma segura y reemplaza los mismos archivos que instala el script (o los de la
+  carpeta del zip) de forma atómica; si algo falla, deja la instalación como estaba. Después,
+  **Reiniciar para aplicar** guarda la sesión y abre la nueva versión con el mismo perfil.
+- **`cargo install`**: muestra el comando para actualizar.
+- **Otras instalaciones** (paquete del sistema, Flatpak/Snap/AppImage, compilación en `target/`,
+  carpeta de solo lectura): solo avisa y enlaza la página de la versión.
+
+Solo se envía `User-Agent: ferrosurf/<versión>`; nada de datos personales. Las comprobaciones
+no se hacen en compilaciones de desarrollo (salvo `FERRO_UPDATE_FORCE=1`) ni con `--screenshot`.
+`FERRO_RELEASE_API` cambia la URL de la última versión (HTTPS, o HTTP en `127.0.0.1` para pruebas).
+
 ## Compilar
 
 Requisitos: Rust estable (≥ 1.88) y las dependencias de compilación de Servo.
@@ -137,6 +157,8 @@ crates/
   ferrosurf-passwords/   cliente de Bitwarden, polyfill WebAuthn y autenticador de passkeys
   ferrosurf-mcp/         JSON-RPC, servidor MCP HTTP + puente stdio, cliente MCP,
                          herramientas del navegador, bucle del asistente (Anthropic/OpenAI)
+  ferrosurf-update/      actualizador integrado: comprobación en GitHub, descarga verificada,
+                         instalación atómica (layout de install.sh / carpeta del zip)
   ferrosurf/             la app: winit + egui (chrome) + Servo (contenido), páginas ferro://
 ```
 

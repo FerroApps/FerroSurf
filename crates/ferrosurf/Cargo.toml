@@ -16,6 +16,7 @@ ferrosurf-extensions.workspace = true
 ferrosurf-mcp.workspace = true
 ferrosurf-passwords.workspace = true
 ferrosurf-plugins.workspace = true
+ferrosurf-update.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
