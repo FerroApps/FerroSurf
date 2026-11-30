@@ -150,6 +150,11 @@ const SETTINGS_PAGES: &[(SettingsPage, &str, &str)] = &[
         "Avanzado",
         "devtools agente de usuario zoom",
     ),
+    (
+        SettingsPage::Updates,
+        "Actualizaciones",
+        "actualizar nueva versión buscar actualizaciones novedades",
+    ),
     (SettingsPage::About, "Acerca de", "versión información"),
 ];
 

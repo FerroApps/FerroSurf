@@ -15,6 +15,7 @@ mod profile_data;
 mod store;
 mod tab;
 mod ui;
+mod updater;
 mod window;
 
 use std::path::PathBuf;
@@ -75,6 +76,11 @@ pub struct Cli {
     /// Don't restore the previous session.
     #[arg(long)]
     pub no_restore: bool,
+
+    /// Restore the previous session once, whatever the startup setting (used when the
+    /// browser restarts into a freshly installed update).
+    #[arg(long, hide = true)]
+    pub restore_session: bool,
 }
 
 fn main() -> anyhow::Result<()> {

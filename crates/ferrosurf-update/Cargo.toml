@@ -1,0 +1,21 @@
+[package]
+name = "ferrosurf-update"
+description = "FerroSurf in-app updater: GitHub release checks, verified downloads and safe self-install"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+log.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
+sha2 = "0.10"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+fastrand = "2"
+
+[dev-dependencies]
+tempfile.workspace = true

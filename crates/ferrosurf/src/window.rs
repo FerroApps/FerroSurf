@@ -32,6 +32,8 @@ pub enum AppCmd {
     OpenProfile(String),
     CloseWindow(WindowId),
     Quit,
+    /// "Reiniciar para aplicar": quit (saving the session) and start the installed update.
+    RestartToUpdate,
     ExtensionsChanged,
     SettingsChanged,
     ClearBrowsingData {

@@ -59,6 +59,8 @@ pub struct SettingsState {
     editing_profile: Option<(String, String, String)>,
     confirm_delete_profile: Option<String>,
     capturing: Option<String>,
+    /// A page asked to switch to another one (e.g. Acerca de → Actualizaciones).
+    goto: Option<SettingsPage>,
 }
 
 const PAGES: &[(SettingsPage, &str, &str, &str)] = &[
@@ -153,6 +155,12 @@ const PAGES: &[(SettingsPage, &str, &str, &str)] = &[
         "user agent devtools suspension pestañas carpeta",
     ),
     (
+        SettingsPage::Updates,
+        icon::ARROW_CIRCLE_UP,
+        "Actualizaciones",
+        "actualizar version nueva buscar novedades",
+    ),
+    (
         SettingsPage::About,
         icon::INFO,
         "Acerca de",
@@ -244,6 +252,9 @@ pub fn window(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds: &
             });
         });
 
+    if let Some(p) = st.goto.take() {
+        page = p;
+    }
     w.chrome.settings_state = st;
     w.chrome.settings = if open { Some(page) } else { None };
 }
@@ -322,6 +333,7 @@ fn page_ui(
         SettingsPage::Shortcuts => shortcuts(ui, st, env),
         SettingsPage::Import => import_page(ui, st, env),
         SettingsPage::Advanced => advanced(ui, env),
+        SettingsPage::Updates => updates(ui, env, cmds),
         SettingsPage::About => about(ui, st, env, cmds),
     }
 }
@@ -2257,6 +2269,213 @@ fn advanced(ui: &mut Ui, env: &mut Env) -> bool {
     ch
 }
 
+/// "hace 5 min" for a Unix timestamp.
+fn ago(then: u64, now: u64) -> String {
+    let s = now.saturating_sub(then);
+    match s {
+        0..60 => "hace un momento".to_string(),
+        60..3600 => format!("hace {} min", s / 60),
+        3600..86400 => format!("hace {} h", s / 3600),
+        _ => format!("hace {} días", s / 86400),
+    }
+}
+
+fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
+    use ferrosurf_update::{CheckStatus, InstallMethod, Phase};
+    let pal = Palette::get(ui.ctx());
+    let (current, method, allowed, mut auto, phase, status, last_check, available, page) = {
+        let s = env.shared.updater.state();
+        (
+            s.current,
+            s.method.clone(),
+            s.allowed,
+            s.auto,
+            s.phase.clone(),
+            s.status.clone(),
+            s.last_check,
+            s.available().map(|r| (r.version, r.notes.clone())),
+            s.release_page(),
+        )
+    };
+
+    widgets::section(ui, "Esta copia");
+    card(ui, |ui| {
+        row(ui, "Versión actual", "", |ui| {
+            ui.label(RichText::new(format!("FerroSurf {current}")).strong());
+        });
+        sep(ui);
+        let label = match &method {
+            Some(m) => m.label(),
+            None => "Detectando…".to_string(),
+        };
+        row(ui, "Instalado con", "", |ui| {
+            ui.label(label);
+        });
+        if let Some(m) = &method {
+            dim(ui, m.explanation());
+        }
+    });
+
+    widgets::section(ui, "Buscar");
+    card(ui, |ui| {
+        ui.horizontal(|ui| {
+            let busy = phase.busy();
+            let clicked = ui
+                .add_enabled_ui(!busy, |ui| {
+                    widgets::accent_button(
+                        ui,
+                        &format!("{}  Buscar actualizaciones", icon::ARROW_CLOCKWISE),
+                    )
+                })
+                .inner
+                .clicked();
+            if clicked {
+                env.shared.updater.check_now();
+            }
+            let (text, color) = if matches!(phase, Phase::Checking { .. }) {
+                ui.spinner();
+                (phase.progress_text(), pal.text_dim)
+            } else {
+                match &status {
+                    CheckStatus::Never => (String::new(), pal.text_dim),
+                    CheckStatus::UpToDate => ("FerroSurf está actualizado.".to_string(), pal.ok),
+                    CheckStatus::Available(v) => {
+                        (format!("FerroSurf {v} está disponible."), pal.accent)
+                    }
+                    CheckStatus::Off => (
+                        "Las comprobaciones están desactivadas en este modo.".to_string(),
+                        pal.text_dim,
+                    ),
+                    CheckStatus::Error(e) => (format!("No se pudo comprobar: {e}"), pal.danger),
+                }
+            };
+            ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
+        });
+        if let Some(t) = last_check {
+            dim(
+                ui,
+                &format!(
+                    "Última comprobación: {}",
+                    ago(t, ferrosurf_update::state::unix_now())
+                ),
+            );
+        }
+    });
+
+    if let Some((version, notes)) = &available {
+        widgets::section(ui, "Nueva versión");
+        card(ui, |ui| {
+            ui.label(
+                RichText::new(format!("FerroSurf {version}"))
+                    .size(16.0)
+                    .strong(),
+            );
+            ui.horizontal_wrapped(|ui| match (&phase, &method) {
+                (ph, _) if ph.installing() => {
+                    ui.label(ph.progress_text());
+                    if let Some(f) = ph.fraction() {
+                        ui.add(egui::ProgressBar::new(f).desired_width(180.0));
+                    } else {
+                        ui.spinner();
+                    }
+                    if matches!(ph, Phase::Downloading { .. })
+                        && widgets::subtle_button(ui, "Cancelar").clicked()
+                    {
+                        env.shared.updater.cancel();
+                    }
+                }
+                (Phase::Ready { version }, _) => {
+                    ui.label(format!("FerroSurf {version} está instalado."));
+                    if widgets::accent_button(ui, "Reiniciar para aplicar").clicked() {
+                        cmds.push(Cmd::App(AppCmd::RestartToUpdate));
+                    }
+                }
+                (_, Some(m)) if m.can_self_update() => {
+                    if !allowed {
+                        ui.label(
+                            RichText::new("La instalación está desactivada en este modo.")
+                                .color(pal.text_dim),
+                        );
+                    } else if widgets::accent_button(
+                        ui,
+                        &format!("{}  Actualizar ahora", icon::DOWNLOAD_SIMPLE),
+                    )
+                    .clicked()
+                    {
+                        env.shared.updater.start_install();
+                    }
+                }
+                (_, Some(InstallMethod::Cargo)) => {
+                    ui.label("Actualiza con:");
+                }
+                _ => {
+                    if widgets::accent_button(
+                        ui,
+                        &format!("{}  Descargar desde GitHub", icon::ARROW_SQUARE_OUT),
+                    )
+                    .clicked()
+                    {
+                        super::updates::open_page(cmds, &page);
+                    }
+                }
+            });
+            if matches!(method, Some(InstallMethod::Cargo)) && !phase.installing() {
+                copy_box(ui, &crate::updater::Updater::cargo_command());
+            }
+            if !notes.is_empty() {
+                sep(ui);
+                ui.label(RichText::new("Novedades").strong());
+                egui::ScrollArea::vertical()
+                    .id_salt("update-notes")
+                    .max_height(220.0)
+                    .show(ui, |ui| {
+                        ui.add(egui::Label::new(RichText::new(notes).size(12.5)).wrap());
+                    });
+            }
+        });
+    }
+    if let Phase::Failed(e) = &phase {
+        card(ui, |ui| {
+            ui.label(RichText::new(format!("La actualización falló: {e}")).color(pal.danger));
+            dim(ui, "La instalación actual no se ha modificado.");
+        });
+    }
+    if widgets::subtle_button(
+        ui,
+        &format!("{}  Página de la versión en GitHub", icon::ARROW_SQUARE_OUT),
+    )
+    .clicked()
+    {
+        super::updates::open_page(cmds, &page);
+    }
+
+    widgets::section(ui, "Automático");
+    card(ui, |ui| {
+        if toggle(
+            ui,
+            &mut auto,
+            "Buscar actualizaciones automáticamente",
+            "Consulta GitHub poco después de iniciar y luego cada 6 horas. La búsqueda manual siempre funciona.",
+        ) {
+            env.shared.updater.set_auto(auto);
+        }
+        if !allowed {
+            dim(
+                ui,
+                "Las comprobaciones están desactivadas en compilaciones de desarrollo y en modo captura (FERRO_UPDATE_FORCE=1 las activa en desarrollo).",
+            );
+        }
+        sep(ui);
+        dim(
+            ui,
+            "Las descargas vienen de GitHub por HTTPS y se comprueban con la suma SHA-256 de la versión. \
+             Las versiones aún no están firmadas: la suma prueba que el archivo llegó íntegro, no quién lo compiló. \
+             Solo se envía «User-Agent: ferrosurf/<versión>»; ningún dato personal.",
+        );
+    });
+    false
+}
+
 fn about(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
     let pal = Palette::get(ui.ctx());
     if st.logo.is_none() {
@@ -2281,6 +2500,24 @@ fn about(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>
                     .strong(),
             );
             ui.label(RichText::new("Motor: Servo 0.8").color(pal.text_dim));
+            let available = env.shared.updater.state().available().map(|r| r.version);
+            if let Some(v) = available {
+                ui.label(
+                    RichText::new(format!(
+                        "{}  FerroSurf {v} disponible",
+                        icon::ARROW_CIRCLE_UP
+                    ))
+                    .color(pal.accent),
+                );
+            }
+            if widgets::subtle_button(
+                ui,
+                &format!("{}  Buscar actualizaciones", icon::ARROW_CIRCLE_UP),
+            )
+            .clicked()
+            {
+                st.goto = Some(SettingsPage::Updates);
+            }
             ui.add_space(6.0);
             ui.label(
                 RichText::new(format!("Datos: {}", env.profile.paths.root.display()))
