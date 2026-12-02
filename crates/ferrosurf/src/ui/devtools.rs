@@ -5,6 +5,7 @@
 //! are queued, their result slots are polled once per frame, and snapshots are cached until
 //! the user (or a page change) asks for a refresh.
 
+use ferrosurf_core::i18n::tr;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -804,7 +805,7 @@ impl DevtoolsState {
                 Ok(v) => {
                     self.dom = v.get("root").and_then(parse_dom);
                     self.dom_error = if self.dom.is_none() {
-                        Some("No se pudo leer el DOM de la página".into())
+                        Some(tr("No se pudo leer el DOM de la página").into())
                     } else {
                         None
                     };
@@ -1120,7 +1121,7 @@ fn run(
         Some(t) => (t.id, t.url_string()),
         None => {
             ui.add_space(12.0);
-            ui.label(RichText::new("No hay ninguna pestaña activa").color(pal.text_dim));
+            ui.label(RichText::new(tr("No hay ninguna pestaña activa")).color(pal.text_dim));
             return;
         }
     };
@@ -1138,11 +1139,11 @@ fn run(
     ui.horizontal(|ui| {
         ui.add_space(8.0);
         for (s, label) in [
-            (Section::Elements, "Elementos"),
-            (Section::Console, "Consola"),
+            (Section::Elements, tr("Elementos")),
+            (Section::Console, tr("Consola")),
             (Section::Network, "Red"),
             (Section::Storage, "Almacenamiento"),
-            (Section::Performance, "Rendimiento"),
+            (Section::Performance, tr("Rendimiento")),
         ] {
             let sel = st.section == s;
             let resp = ui.add(
@@ -1167,7 +1168,7 @@ fn run(
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add_space(6.0);
-            if small_icon(ui, icon::X, "Cerrar herramientas (F12)").clicked() {
+            if small_icon(ui, icon::X, tr("Cerrar herramientas (F12)")).clicked() {
                 close = true;
             }
             ui.label(
@@ -1175,8 +1176,10 @@ fn run(
                     .size(14.0)
                     .color(pal.text_dim),
             )
-            .on_hover_text("Anclado abajo — arrastra el borde superior para redimensionar");
-            if small_icon(ui, icon::ARROW_CLOCKWISE, "Actualizar").clicked() {
+            .on_hover_text(tr(
+                "Anclado abajo — arrastra el borde superior para redimensionar",
+            ));
+            if small_icon(ui, icon::ARROW_CLOCKWISE, tr("Actualizar")).clicked() {
                 refresh = true;
             }
         });
@@ -1328,12 +1331,12 @@ fn console_section(
     let mut clear = false;
     ui.horizontal(|ui| {
         ui.add_space(6.0);
-        if small_icon(ui, icon::PROHIBIT, "Limpiar consola").clicked() {
+        if small_icon(ui, icon::PROHIBIT, tr("Limpiar consola")).clicked() {
             clear = true;
         }
         ui.add(
             TextEdit::singleline(&mut st.filter)
-                .hint_text("Filtrar")
+                .hint_text(tr("Filtrar"))
                 .desired_width(170.0)
                 .font(mono(11.0)),
         );
@@ -1423,7 +1426,9 @@ fn console_section(
                 .font(mono(11.5))
                 .desired_rows(1)
                 .desired_width(f32::INFINITY)
-                .hint_text("Ejecutar JavaScript…  (Enter ejecuta, Mayús+Enter nueva línea)"),
+                .hint_text(tr(
+                    "Ejecutar JavaScript…  (Enter ejecuta, Mayús+Enter nueva línea)",
+                )),
         );
     });
     if st.focus_input {
@@ -1560,9 +1565,9 @@ fn elements_section(
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(if st.busy(Kind::Dom) {
-                            "Cargando DOM…"
+                            tr("Cargando DOM…")
                         } else {
-                            "Sin datos del DOM"
+                            tr("Sin datos del DOM")
                         })
                         .color(pal.text_dim),
                     );
@@ -1760,15 +1765,17 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
     let Some(sel) = st.selected.clone() else {
         ui.add_space(8.0);
         ui.label(
-            RichText::new("Selecciona un nodo del árbol para ver sus atributos y estilos")
-                .size(11.0)
-                .color(pal.text_dim),
+            RichText::new(tr(
+                "Selecciona un nodo del árbol para ver sus atributos y estilos",
+            ))
+            .size(11.0)
+            .color(pal.text_dim),
         );
         return;
     };
     if st.detail.is_none() {
         ui.add_space(8.0);
-        ui.label(RichText::new("Cargando…").color(pal.text_dim));
+        ui.label(RichText::new(tr("Cargando…")).color(pal.text_dim));
         return;
     }
     let h = ui.available_height().max(40.0);
@@ -1779,7 +1786,9 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
             return;
         };
         if d.gone {
-            ui.label(RichText::new("El nodo ya no existe. Actualiza el árbol.").color(pal.danger));
+            ui.label(
+                RichText::new(tr("El nodo ya no existe. Actualiza el árbol.")).color(pal.danger),
+            );
             return;
         }
         let is_element = d.is_element;
@@ -1803,13 +1812,13 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 if !is_element {
-                    ui.label(RichText::new("Texto").strong().size(11.5));
+                    ui.label(RichText::new(tr("Texto")).strong().size(11.5));
                     ui.add(
                         TextEdit::multiline(&mut st_ref.text_edit)
                             .font(mono(11.5))
                             .desired_width(f32::INFINITY),
                     );
-                    if ui.button("Aplicar").clicked() {
+                    if ui.button(tr("Aplicar")).clicked() {
                         edits.push(edit_script(
                             &sel,
                             &format!("n.nodeValue={};", js_str(&st_ref.text_edit)),
@@ -1817,7 +1826,7 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
                     }
                     return;
                 }
-                ui.label(RichText::new("Atributos").strong().size(11.5));
+                ui.label(RichText::new(tr("Atributos")).strong().size(11.5));
                 let mut remove: Option<usize> = None;
                 for (i, (k, v)) in st_ref.attr_edits.iter_mut().enumerate() {
                     ui.horizontal(|ui| {
@@ -1841,7 +1850,7 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
                                 &format!("n.setAttribute({},{});", js_str(k), js_str(v)),
                             ));
                         }
-                        if small_icon(ui, icon::X, "Eliminar atributo").clicked() {
+                        if small_icon(ui, icon::X, tr("Eliminar atributo")).clicked() {
                             remove = Some(i);
                         }
                     });
@@ -1866,7 +1875,7 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
                             .font(mono(11.0))
                             .desired_width((ui.available_width() - 28.0).max(60.0)),
                     );
-                    if small_icon(ui, icon::PLUS, "Añadir atributo").clicked()
+                    if small_icon(ui, icon::PLUS, tr("Añadir atributo")).clicked()
                         && !st_ref.new_attr.0.trim().is_empty()
                     {
                         edits.push(edit_script(
@@ -1881,7 +1890,7 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
                     }
                 });
                 ui.add_space(4.0);
-                ui.label(RichText::new("Modelo de caja").strong().size(11.5));
+                ui.label(RichText::new(tr("Modelo de caja")).strong().size(11.5));
                 box_model(ui, &box_d);
                 ui.label(
                     RichText::new(format!(
@@ -1895,10 +1904,10 @@ fn detail_pane(st: &mut DevtoolsState, ui: &mut Ui, cmds: &mut Vec<Cmd>, pal: &P
                     .color(pal.text_dim),
                 );
                 ui.add_space(4.0);
-                ui.label(RichText::new("Estilos calculados").strong().size(11.5));
+                ui.label(RichText::new(tr("Estilos calculados")).strong().size(11.5));
                 ui.add(
                     TextEdit::singleline(&mut st_ref.style_filter)
-                        .hint_text("Filtrar propiedades")
+                        .hint_text(tr("Filtrar propiedades"))
                         .font(mono(11.0))
                         .desired_width(f32::INFINITY),
                 );
@@ -1952,12 +1961,12 @@ fn network_section(
     let mut clear = false;
     ui.horizontal(|ui| {
         ui.add_space(6.0);
-        if small_icon(ui, icon::PROHIBIT, "Limpiar").clicked() {
+        if small_icon(ui, icon::PROHIBIT, tr("Limpiar")).clicked() {
             clear = true;
         }
         ui.add(
             TextEdit::singleline(&mut st.net_filter)
-                .hint_text("Filtrar URL")
+                .hint_text(tr("Filtrar URL"))
                 .desired_width(160.0)
                 .font(mono(11.0)),
         );
@@ -2018,13 +2027,13 @@ fn network_section(
         &FR,
         &[
             head("Nombre"),
-            head("Tipo"),
-            head("Método"),
-            head("Dominio"),
-            head("Estado"),
-            head("Tamaño"),
-            head("Duración"),
-            head("Tiempo"),
+            head(tr("Tipo")),
+            head(tr("Método")),
+            head(tr("Dominio")),
+            head(tr("Estado")),
+            head(tr("Tamaño")),
+            head(tr("Duración")),
+            head(tr("Tiempo")),
         ],
         false,
         true,
@@ -2097,7 +2106,7 @@ fn network_section(
             e.method,
             kind_label(&e.kind),
             if e.blocked {
-                "bloqueado por el bloqueador de contenido"
+                tr("bloqueado por el bloqueador de contenido")
             } else {
                 "permitido"
             }
@@ -2116,11 +2125,11 @@ fn network_section(
                 });
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(line).size(11.0).color(pal.text_dim));
-                    if small_icon(ui, icon::COPY, "Copiar URL").clicked() {
+                    if small_icon(ui, icon::COPY, tr("Copiar URL")).clicked() {
                         ui.ctx().copy_text(url.clone());
                         env.shared.toast("URL copiada");
                     }
-                    if small_icon(ui, icon::ARROW_SQUARE_OUT, "Abrir en una pestaña nueva")
+                    if small_icon(ui, icon::ARROW_SQUARE_OUT, tr("Abrir en una pestaña nueva"))
                         .clicked()
                         && let Ok(u) = url::Url::parse(&url)
                     {
@@ -2182,7 +2191,7 @@ fn load_cookies(st: &mut DevtoolsState, env: &Env, url: Option<url::Url>) {
             expires: c
                 .expires_datetime()
                 .map(|d| d.to_string())
-                .unwrap_or_else(|| "Sesión".into()),
+                .unwrap_or_else(|| tr("Sesión").into()),
             flags: flags.join(" "),
         });
     }
@@ -2224,10 +2233,10 @@ fn storage_section(
                     &FR,
                     &[
                         head("Nombre"),
-                        head("Valor"),
-                        head("Dominio"),
-                        head("Ruta"),
-                        head("Expira"),
+                        head(tr("Valor")),
+                        head(tr("Dominio")),
+                        head(tr("Ruta")),
+                        head(tr("Expira")),
                         head("Flags"),
                     ],
                     false,
@@ -2235,7 +2244,7 @@ fn storage_section(
                 );
                 if st.cookies.is_empty() {
                     ui.label(
-                        RichText::new("Sin cookies para esta página")
+                        RichText::new(tr("Sin cookies para esta página"))
                             .size(11.0)
                             .color(pal.text_dim),
                     );
@@ -2306,7 +2315,7 @@ fn storage_section(
                                 ));
                                 item.value = item.edit.clone();
                             }
-                            if small_icon(ui, icon::TRASH, "Eliminar clave").clicked() {
+                            if small_icon(ui, icon::TRASH, tr("Eliminar clave")).clicked() {
                                 remove = Some(item.key.clone());
                             }
                         });
@@ -2327,7 +2336,7 @@ fn storage_section(
                                 .font(mono(11.0))
                                 .desired_width(200.0),
                         );
-                        if ui.small_button("Añadir").clicked() && !st.new_key.is_empty() {
+                        if ui.small_button(tr("Añadir")).clicked() && !st.new_key.is_empty() {
                             ops.push(format!(
                                 "{area}.setItem({},{})",
                                 js_str(&st.new_key),
@@ -2336,7 +2345,7 @@ fn storage_section(
                             st.new_key.clear();
                             st.new_val.clear();
                         }
-                        if ui.small_button("Borrar todo").clicked() {
+                        if ui.small_button(tr("Borrar todo")).clicked() {
                             ops.push(format!("{area}.clear()"));
                         }
                     });
@@ -2385,14 +2394,14 @@ fn performance_section(
                     let m = st.metrics.as_ref();
                     let val = |s: String| RichText::new(s).font(mono(12.0)).color(pal.text);
                     let rows: [(&str, String); 6] = [
-                        ("Nodos DOM", m.map_or("—".into(), |m| m.dom.to_string())),
+                        (tr("Nodos DOM"), m.map_or("—".into(), |m| m.dom.to_string())),
                         (
-                            "Memoria JS usada",
+                            tr("Memoria JS usada"),
                             m.and_then(|m| m.heap)
                                 .map_or("no disponible".into(), fmt_bytes),
                         ),
                         (
-                            "Memoria JS total",
+                            tr("Memoria JS total"),
                             m.and_then(|m| m.heap_total)
                                 .map_or("no disponible".into(), fmt_bytes),
                         ),
@@ -2401,11 +2410,11 @@ fn performance_section(
                             m.map_or("—".into(), |m| format!("{:.0}", m.fps)),
                         ),
                         (
-                            "Estado del documento",
+                            tr("Estado del documento"),
                             m.map_or("—".into(), |m| m.ready.clone()),
                         ),
                         (
-                            "Recursos cargados",
+                            tr("Recursos cargados"),
                             m.map_or("—".into(), |m| m.res.to_string()),
                         ),
                     ];
@@ -2417,7 +2426,7 @@ fn performance_section(
                 });
             ui.add_space(8.0);
             ui.label(
-                RichText::new("FPS (último minuto)")
+                RichText::new(tr("FPS (último minuto)"))
                     .size(11.0)
                     .color(pal.text_dim),
             );
@@ -2443,7 +2452,7 @@ fn performance_section(
             ui.add_space(14.0);
             ui.separator();
             ui.label(
-                RichText::new("Herramientas de desarrollo completas")
+                RichText::new(tr("Herramientas de desarrollo completas"))
                     .strong()
                     .size(12.0),
             );
@@ -2466,7 +2475,7 @@ fn performance_section(
                     .size(11.5)
                     .color(pal.text_dim),
                 );
-                if ui.button("Abrir Ajustes → Avanzado").clicked() {
+                if ui.button(tr("Abrir Ajustes → Avanzado")).clicked() {
                     open_adv = true;
                 }
             }

@@ -1,5 +1,6 @@
 //! A browser window: winit window + GL contexts + egui chrome + tabs.
 
+use ferrosurf_core::i18n::tr;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -806,9 +807,9 @@ impl BrowserWindow {
                                 .map(ui::BookmarkEditor::new);
                         }
                         env.shared.toast(if added {
-                            "Añadido a marcadores"
+                            tr("Añadido a marcadores")
                         } else {
-                            "Marcador eliminado"
+                            tr("Marcador eliminado")
                         });
                     }
                 }
@@ -830,8 +831,9 @@ impl BrowserWindow {
             }
             ToggleAssistant if !env.profile.settings.assistant.enabled => {
                 self.chrome.assistant_open = false;
-                env.shared
-                    .toast("El asistente IA está desactivado (Ajustes → Asistente IA)");
+                env.shared.toast(tr(
+                    "El asistente IA está desactivado (Ajustes → Asistente IA)",
+                ));
             }
             ToggleAssistant => {
                 self.chrome.assistant_open = !self.chrome.assistant_open;
@@ -1046,7 +1048,7 @@ impl BrowserWindow {
                         }
                     });
                 }
-                None => *slot.lock() = Some(Err("No hay ninguna página cargada".into())),
+                None => *slot.lock() = Some(Err(tr("No hay ninguna página cargada").into())),
             },
             Cmd::App(c) => env.app_cmds.push(c),
         }
@@ -1475,7 +1477,7 @@ pub fn start_download(env: &mut Env, url: &Url, referrer: Option<Url>) {
     env.profile
         .downloads
         .start(url.as_str(), &dir, None, headers);
-    env.shared.toast("Descarga iniciada");
+    env.shared.toast(tr("Descarga iniciada"));
     env.shared.downloads_attention = true;
 }
 

@@ -6,6 +6,7 @@ use egui::{
 };
 use egui_phosphor::regular as icon;
 use ferrosurf_core::HistoryEntry;
+use ferrosurf_core::i18n::{tr, trf};
 use ferrosurf_core::util::match_score;
 
 use super::widgets;
@@ -97,66 +98,72 @@ struct Entry {
     score: u32,
 }
 
-const SETTINGS_PAGES: &[(SettingsPage, &str, &str)] = &[
-    (
-        SettingsPage::Appearance,
-        "Apariencia",
-        "tema oscuro claro color acento fuente densidad pestañas",
-    ),
-    (
-        SettingsPage::Startup,
-        "Inicio",
-        "página de inicio nueva pestaña arranque",
-    ),
-    (
-        SettingsPage::Search,
-        "Búsqueda",
-        "buscador motor de búsqueda",
-    ),
-    (
-        SettingsPage::Privacy,
-        "Privacidad y seguridad",
-        "rastreadores cookies permisos bloqueador historial",
-    ),
-    (SettingsPage::Downloads, "Descargas", "carpeta archivos"),
-    (
-        SettingsPage::Assistant,
-        "Asistente",
-        "ia inteligencia artificial modelo clave api",
-    ),
-    (
-        SettingsPage::Mcp,
-        "Servidor MCP",
-        "mcp clientes herramientas",
-    ),
-    (
-        SettingsPage::Extensions,
-        "Extensiones",
-        "complementos addons",
-    ),
-    (SettingsPage::Profiles, "Perfiles", "usuarios cuentas"),
-    (
-        SettingsPage::Shortcuts,
-        "Atajos de teclado",
-        "teclas combinaciones",
-    ),
-    (
-        SettingsPage::Import,
-        "Importar datos",
-        "chrome firefox marcadores importar",
-    ),
-    (
-        SettingsPage::Advanced,
-        "Avanzado",
-        "devtools agente de usuario zoom",
-    ),
-    (
-        SettingsPage::Updates,
-        "Actualizaciones",
-        "actualizar nueva versión buscar actualizaciones novedades",
-    ),
-    (SettingsPage::About, "Acerca de", "versión información"),
-];
+fn settings_pages() -> Vec<(SettingsPage, &'static str, &'static str)> {
+    vec![
+        (
+            SettingsPage::Appearance,
+            tr("Apariencia"),
+            tr("tema oscuro claro color acento fuente densidad pestañas"),
+        ),
+        (
+            SettingsPage::Startup,
+            tr("Inicio"),
+            tr("página de inicio nueva pestaña arranque"),
+        ),
+        (
+            SettingsPage::Search,
+            tr("Búsqueda"),
+            tr("buscador motor de búsqueda"),
+        ),
+        (
+            SettingsPage::Privacy,
+            tr("Privacidad y seguridad"),
+            "rastreadores cookies permisos bloqueador historial",
+        ),
+        (SettingsPage::Downloads, tr("Descargas"), "carpeta archivos"),
+        (
+            SettingsPage::Assistant,
+            tr("Asistente"),
+            "ia inteligencia artificial modelo clave api",
+        ),
+        (
+            SettingsPage::Mcp,
+            tr("Servidor MCP"),
+            "mcp clientes herramientas",
+        ),
+        (
+            SettingsPage::Extensions,
+            tr("Extensiones"),
+            "complementos addons",
+        ),
+        (SettingsPage::Profiles, tr("Perfiles"), "usuarios cuentas"),
+        (
+            SettingsPage::Shortcuts,
+            tr("Atajos de teclado"),
+            "teclas combinaciones",
+        ),
+        (
+            SettingsPage::Import,
+            tr("Importar datos"),
+            "chrome firefox marcadores importar",
+        ),
+        (
+            SettingsPage::Advanced,
+            tr("Avanzado"),
+            tr("devtools agente de usuario zoom"),
+        ),
+        (
+            SettingsPage::Updates,
+            tr("Actualizaciones"),
+            tr("actualizar nueva versión buscar actualizaciones novedades"),
+        ),
+        (
+            SettingsPage::About,
+            tr("Acerca de"),
+            tr("versión información"),
+        ),
+    ]
+}
 
 fn looks_like_url(q: &str) -> bool {
     if q.is_empty() || q.contains(char::is_whitespace) {
@@ -190,9 +197,9 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
 
     if looks_like_url(q) {
         out.push(Entry {
-            group: "Navegar",
+            group: tr("Navegar"),
             icon: EntryIcon::Glyph(icon::ARROW_RIGHT),
-            title: format!("Ir a {q}"),
+            title: trf(tr("Ir a {q}"), &[("q", &q)]),
             sub: String::new(),
             shortcut: None,
             run: Run::Go(q.to_string()),
@@ -214,7 +221,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
         };
         if let Some(score) = score {
             actions.push(Entry {
-                group: "Acciones",
+                group: tr("Acciones"),
                 icon: EntryIcon::Glyph(icon::LIGHTNING),
                 title: label,
                 sub: String::new(),
@@ -232,7 +239,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
         };
         if let Some(score) = score {
             actions.push(Entry {
-                group: "Plugins",
+                group: tr("Plugins"),
                 icon: EntryIcon::Glyph(icon::PUZZLE_PIECE),
                 title: c.title.clone(),
                 sub: c.plugin_name.clone(),
@@ -255,7 +262,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
             t.title.clone()
         };
         let title = if title.is_empty() {
-            "Nueva pestaña".to_string()
+            tr("Nueva pestaña").to_string()
         } else {
             title
         };
@@ -266,7 +273,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
         };
         if let Some(score) = score {
             tabs.push(Entry {
-                group: "Pestañas",
+                group: tr("Pestañas"),
                 sub: if url.is_empty() {
                     String::new()
                 } else {
@@ -305,7 +312,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
             b.title.clone()
         };
         bookmarks.push(Entry {
-            group: "Marcadores",
+            group: tr("Marcadores"),
             icon: EntryIcon::Site {
                 url: b.url.clone(),
                 title: title.clone(),
@@ -331,7 +338,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
             e.title.clone()
         };
         history.push(Entry {
-            group: "Historial",
+            group: tr("Historial"),
             icon: EntryIcon::Site {
                 url: e.url.clone(),
                 title: title.clone(),
@@ -348,15 +355,18 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
     out.extend(history);
 
     let mut settings = Vec::new();
-    for (page, name, kw) in SETTINGS_PAGES {
+    for (page, name, kw) in settings_pages() {
         if !assistant_on && *page == SettingsPage::Assistant {
             continue;
         }
-        if let Some(score) = match_score(q, &format!("ajustes {name} {kw}")) {
+        if let Some(score) = match_score(
+            q,
+            &trf(tr("ajustes {name} {kw}"), &[("name", &name), ("kw", &kw)]),
+        ) {
             settings.push(Entry {
-                group: "Ajustes",
+                group: tr("Ajustes"),
                 icon: EntryIcon::Glyph(icon::GEAR_SIX),
-                title: format!("Ajustes: {name}"),
+                title: trf(tr("Ajustes: {name}"), &[("name", &name)]),
                 sub: String::new(),
                 shortcut: None,
                 run: Run::Settings(*page),
@@ -368,7 +378,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
 
     let engine = env.profile.settings.current_search_engine();
     out.push(Entry {
-        group: "Buscar",
+        group: tr("Buscar"),
         icon: EntryIcon::Glyph(icon::MAGNIFYING_GLASS),
         title: format!("Buscar «{q}» en {}", engine.name),
         sub: String::new(),
@@ -378,9 +388,9 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
     });
     if assistant_on {
         out.push(Entry {
-            group: "Buscar",
+            group: tr("Buscar"),
             icon: EntryIcon::Glyph(icon::SPARKLE),
-            title: format!("Preguntar al asistente: «{q}»"),
+            title: trf(tr("Preguntar al asistente: «{q}»"), &[("q", &q)]),
             sub: String::new(),
             shortcut: None,
             run: Run::Assistant(q.to_string()),
@@ -632,7 +642,7 @@ pub fn show(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds: &mu
                                     egui::TextEdit::singleline(&mut p.query)
                                         .frame(egui::Frame::NONE)
                                         .font(FontId::proportional(17.0))
-                                        .hint_text("Escribe un comando, pestaña o dirección…")
+                                        .hint_text(tr("Escribe un comando, pestaña o dirección…"))
                                         .desired_width(f32::INFINITY),
                                 );
                                 if p.focus || !r.has_focus() {
@@ -810,7 +820,7 @@ pub fn show(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds: &mu
                                 );
                                 hint(ui, format!("{}  abrir", icon::KEY_RETURN));
                                 hint(ui, "Ctrl+Intro  en pestaña nueva".to_string());
-                                hint(ui, "Esc  cerrar".to_string());
+                                hint(ui, tr("Esc  cerrar").to_string());
                             });
                         });
                 });

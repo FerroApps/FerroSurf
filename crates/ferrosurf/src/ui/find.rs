@@ -2,6 +2,7 @@
 
 use egui::{Id, RichText, Vec2};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::tr;
 
 use super::Palette;
 use crate::window::{BrowserWindow, Cmd};
@@ -89,7 +90,7 @@ pub fn find_bar(ctx: &egui::Context, w: &mut BrowserWindow, cmds: &mut Vec<Cmd>)
                         ui.label(RichText::new(icon::MAGNIFYING_GLASS).color(pal.text_dim));
                         let resp = ui.add(
                             egui::TextEdit::singleline(&mut w.chrome.find.query)
-                                .hint_text("Buscar en la página")
+                                .hint_text(tr("Buscar en la página"))
                                 .desired_width(180.0),
                         );
                         if w.chrome.find.focus {
@@ -121,7 +122,7 @@ pub fn find_bar(ctx: &egui::Context, w: &mut BrowserWindow, cmds: &mut Vec<Cmd>)
                         ui.allocate_space(Vec2::new(4.0, 0.0));
                         if ui
                             .button(icon::CARET_UP)
-                            .on_hover_text("Anterior (Shift+Enter)")
+                            .on_hover_text(tr("Anterior (Shift+Enter)"))
                             .clicked()
                         {
                             cmds.push(Cmd::FindInPage {
@@ -131,7 +132,7 @@ pub fn find_bar(ctx: &egui::Context, w: &mut BrowserWindow, cmds: &mut Vec<Cmd>)
                         }
                         if ui
                             .button(icon::CARET_DOWN)
-                            .on_hover_text("Siguiente (Enter)")
+                            .on_hover_text(tr("Siguiente (Enter)"))
                             .clicked()
                         {
                             cmds.push(Cmd::FindInPage {

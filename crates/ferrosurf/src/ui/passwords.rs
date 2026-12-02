@@ -5,6 +5,7 @@
 
 use egui::{Id, RichText};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::{tr, trf};
 
 use super::{Palette, widgets};
 use crate::passwords_host::{BwUi, PasskeyStorage, PasswordsHost, fill_script};
@@ -38,7 +39,7 @@ fn host_of(origin: &str) -> String {
 fn source_label(s: PasskeySource) -> &'static str {
     match s {
         PasskeySource::Bitwarden => "Bitwarden",
-        PasskeySource::Local => "Este navegador",
+        PasskeySource::Local => tr("Este navegador"),
     }
 }
 
@@ -47,7 +48,7 @@ fn account_name(name: &str, display: &str) -> String {
         (false, false) if name != display => format!("{display} ({name})"),
         (false, _) => name.to_string(),
         (true, false) => display.to_string(),
-        _ => "cuenta sin nombre".to_string(),
+        _ => tr("cuenta sin nombre").to_string(),
     }
 }
 
@@ -58,14 +59,14 @@ fn unlock_row(ui: &mut egui::Ui, input: &mut String, busy: bool) -> Option<Strin
         let r = ui.add(
             egui::TextEdit::singleline(input)
                 .password(true)
-                .hint_text("Contraseña maestra")
+                .hint_text(tr("Contraseña maestra"))
                 .desired_width(ui.available_width() - 110.0),
         );
         if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             submit = true;
         }
         ui.add_enabled_ui(!busy, |ui| {
-            if widgets::accent_button(ui, "Desbloquear").clicked() {
+            if widgets::accent_button(ui, tr("Desbloquear")).clicked() {
                 submit = true;
             }
         });
@@ -97,29 +98,29 @@ pub fn consent_modal(
         let modal = egui::Modal::new(Id::new(("passkey-consent", id))).frame(modal_frame(&pal)).show(ctx, |ui| {
             ui.set_width(400.0);
             if c.is_create() {
-                ui.label(RichText::new(format!("{}  Crear llave de acceso", icon::FINGERPRINT)).heading());
+                ui.label(RichText::new(format!("{}  {}", icon::FINGERPRINT, tr("Crear llave de acceso"))).heading());
                 let user = match &c.kind {
                     crate::passwords_host::ConsentKind::Create { user, .. } => account_name(&user.name, &user.display_name),
                     _ => String::new(),
                 };
                 ui.add_space(4.0);
-                ui.label(format!("{site} quiere crear una llave de acceso para {user}"));
+                ui.label(trf(tr("{site} quiere crear una llave de acceso para {user}"), &[("site", &site), ("user", &user)]));
                 let existing = c.candidates().len();
                 if existing > 0 {
                     ui.label(
-                        RichText::new(format!("Ya tienes {existing} llave(s) de acceso para este sitio; se reemplazará la de la misma cuenta."))
+                        RichText::new(trf(tr("Ya tienes {existing} llave(s) de acceso para este sitio; se reemplazará la de la misma cuenta."), &[("existing", &existing)]))
                             .small()
                             .color(pal.text_dim),
                     );
                 }
-                widgets::section(ui, "Guardar en");
+                widgets::section(ui, tr("Guardar en"));
                 if ui.radio(c.save_to == PasskeyStorage::Bitwarden && unlocked, "Bitwarden").clicked() && unlocked {
                     c.save_to = PasskeyStorage::Bitwarden;
                 }
                 if !unlocked {
                     match state {
                         BwUi::Locked => {
-                            ui.label(RichText::new("Bitwarden está bloqueado. Desbloquéalo para guardar ahí:").small().color(pal.text_dim));
+                            ui.label(RichText::new(tr("Bitwarden está bloqueado. Desbloquéalo para guardar ahí:")).small().color(pal.text_dim));
                             if let Some(pw) = unlock_row(ui, &mut c.unlock_input, busy) {
                                 unlock_pw = Some(pw);
                             }
@@ -128,12 +129,12 @@ pub fn consent_modal(
                             ui.label(RichText::new("Bitwarden CLI no está instalado.").small().color(pal.text_dim));
                         },
                         BwUi::Unauthenticated => {
-                            ui.label(RichText::new("Inicia sesión con `bw login` en una terminal.").small().color(pal.text_dim));
+                            ui.label(RichText::new(tr("Inicia sesión con `bw login` en una terminal.")).small().color(pal.text_dim));
                         },
                         _ => {},
                     }
                 }
-                if ui.radio(c.save_to == PasskeyStorage::Local || !unlocked, "Este navegador").clicked() {
+                if ui.radio(c.save_to == PasskeyStorage::Local || !unlocked, tr("Este navegador")).clicked() {
                     c.save_to = PasskeyStorage::Local;
                 }
                 if !unlocked {
@@ -141,10 +142,10 @@ pub fn consent_modal(
                 }
                 can_approve = true;
             } else {
-                ui.label(RichText::new(format!("{}  Llave de acceso", icon::FINGERPRINT)).heading());
+                ui.label(RichText::new(format!("{}  {}", icon::FINGERPRINT, tr("Llave de acceso"))).heading());
                 ui.add_space(4.0);
                 ui.label(format!("Iniciar sesión en {} con una llave de acceso", c.rp_id));
-                ui.label(RichText::new(format!("Solicitado por {site}")).small().color(pal.text_dim));
+                ui.label(RichText::new(trf(tr("Solicitado por {site}"), &[("site", &site)])).small().color(pal.text_dim));
                 ui.add_space(6.0);
                 let labels: Vec<String> = c
                     .candidates()
@@ -162,14 +163,14 @@ pub fn consent_modal(
                 if c.loading {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new("Buscando en Bitwarden…").small().color(pal.text_dim));
+                        ui.label(RichText::new(tr("Buscando en Bitwarden…")).small().color(pal.text_dim));
                     });
                 } else if labels.is_empty() {
-                    ui.label(RichText::new("No hay llaves de acceso guardadas para este sitio.").color(pal.text_dim));
+                    ui.label(RichText::new(tr("No hay llaves de acceso guardadas para este sitio.")).color(pal.text_dim));
                 }
                 if state == BwUi::Locked {
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Desbloquea Bitwarden para ver también sus llaves:").small().color(pal.text_dim));
+                    ui.label(RichText::new(tr("Desbloquea Bitwarden para ver también sus llaves:")).small().color(pal.text_dim));
                     if let Some(pw) = unlock_row(ui, &mut c.unlock_input, busy) {
                         unlock_pw = Some(pw);
                     }
@@ -185,11 +186,11 @@ pub fn consent_modal(
             ui.add_space(10.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(can_approve, |ui| {
-                    if widgets::accent_button(ui, "Permitir").clicked() {
+                    if widgets::accent_button(ui, tr("Permitir")).clicked() {
                         approve = true;
                     }
                 });
-                if widgets::subtle_button(ui, "Cancelar").clicked() {
+                if widgets::subtle_button(ui, tr("Cancelar")).clicked() {
                     cancel = true;
                 }
             });
@@ -230,7 +231,7 @@ pub fn toolbar_button(
     let resp = widgets::badge_button(
         ui,
         glyph,
-        "Contraseñas y llaves de acceso",
+        tr("Contraseñas y llaves de acceso"),
         matching,
         host.is_unlocked(),
     );
@@ -240,35 +241,35 @@ pub fn toolbar_button(
     popup.show(|ui| {
         ui.set_min_width(300.0);
         ui.set_max_width(340.0);
-        ui.label(RichText::new(format!("{}  Contraseñas", icon::KEY)).strong());
+        ui.label(RichText::new(format!("{}  {}", icon::KEY, tr("Contraseñas"))).strong());
         ui.add_space(4.0);
         match host.state.clone() {
             BwUi::Unknown => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Comprobando Bitwarden…");
+                    ui.label(tr("Comprobando Bitwarden…"));
                 });
             },
             BwUi::NotInstalled => {
-                ui.label("Bitwarden CLI (`bw`) no está instalado.");
+                ui.label(tr("Bitwarden CLI (`bw`) no está instalado."));
                 ui.label(
-                    RichText::new("Instálalo con `npm i -g @bitwarden/cli`, con Flatpak o descargando el binario, y pulsa Reintentar.")
+                    RichText::new(tr("Instálalo con `npm i -g @bitwarden/cli`, con Flatpak o descargando el binario, y pulsa Reintentar."))
                         .small()
                         .color(pal.text_dim),
                 );
                 ui.horizontal(|ui| {
-                    if widgets::accent_button(ui, "Cómo instalarlo").clicked() {
+                    if widgets::accent_button(ui, tr("Cómo instalarlo")).clicked() {
                         actions.push(PasswordUiAction::OpenUrl("https://bitwarden.com/help/cli/".into()));
                     }
-                    if widgets::subtle_button(ui, "Reintentar").clicked() {
+                    if widgets::subtle_button(ui, tr("Reintentar")).clicked() {
                         host.refresh_status();
                     }
                 });
             },
             BwUi::Unauthenticated => {
-                ui.label("No has iniciado sesión en Bitwarden.");
-                ui.label(RichText::new("Ejecuta `bw login` en una terminal y pulsa Reintentar.").small().color(pal.text_dim));
-                if widgets::subtle_button(ui, "Reintentar").clicked() {
+                ui.label(tr("No has iniciado sesión en Bitwarden."));
+                ui.label(RichText::new(tr("Ejecuta `bw login` en una terminal y pulsa Reintentar.")).small().color(pal.text_dim));
+                if widgets::subtle_button(ui, tr("Reintentar")).clicked() {
                     host.refresh_status();
                 }
             },
@@ -292,10 +293,10 @@ pub fn toolbar_button(
                 if host.logins_loading {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new("Buscando cuentas…").small().color(pal.text_dim));
+                        ui.label(RichText::new(tr("Buscando cuentas…")).small().color(pal.text_dim));
                     });
                 } else if logins.is_empty() {
-                    ui.label(RichText::new("No hay cuentas guardadas para este sitio.").color(pal.text_dim));
+                    ui.label(RichText::new(tr("No hay cuentas guardadas para este sitio.")).color(pal.text_dim));
                 }
                 egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
                     for l in &logins {
@@ -305,13 +306,13 @@ pub fn toolbar_button(
                             ui.label(RichText::new(&l.username).small().color(pal.text_dim));
                         }
                         ui.horizontal_wrapped(|ui| {
-                            if widgets::accent_button(ui, "Rellenar").clicked() {
+                            if widgets::accent_button(ui, tr("Rellenar")).clicked() {
                                 actions.push(PasswordUiAction::Fill { script: fill_script(&l.username, &l.password) });
                             }
                             if widgets::subtle_button(ui, "Usuario").clicked() {
                                 ui.ctx().copy_text(l.username.clone());
                             }
-                            if widgets::subtle_button(ui, "Contraseña").clicked() {
+                            if widgets::subtle_button(ui, tr("Contraseña")).clicked() {
                                 ui.ctx().copy_text(l.password.clone());
                             }
                             if l.totp.is_some() && widgets::subtle_button(ui, "TOTP").clicked() {
@@ -322,10 +323,10 @@ pub fn toolbar_button(
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if widgets::subtle_button(ui, "Sincronizar").clicked() {
+                    if widgets::subtle_button(ui, tr("Sincronizar")).clicked() {
                         host.sync();
                     }
-                    if widgets::subtle_button(ui, "Bloquear").clicked() {
+                    if widgets::subtle_button(ui, tr("Bloquear")).clicked() {
                         host.lock();
                     }
                     if host.busy > 0 {
@@ -347,22 +348,23 @@ pub fn toolbar_button(
 pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<PasswordUiAction> {
     let mut actions = Vec::new();
     let pal = Palette::get(ui.ctx());
-    widgets::section(ui, "Contraseñas y llaves de acceso");
+    widgets::section(ui, tr("Contraseñas y llaves de acceso"));
 
     let status = match host.state {
-        BwUi::Unknown => "Comprobando…",
-        BwUi::NotInstalled => "No instalado",
-        BwUi::Unauthenticated => "Sin sesión",
-        BwUi::Locked => "Bloqueado",
-        BwUi::Unlocked => "Desbloqueado",
+        BwUi::Unknown => tr("Comprobando…"),
+        BwUi::NotInstalled => tr("No instalado"),
+        BwUi::Unauthenticated => tr("Sin sesión"),
+        BwUi::Locked => tr("Bloqueado"),
+        BwUi::Unlocked => tr("Desbloqueado"),
     };
     ui.horizontal(|ui| {
         ui.label("Bitwarden:");
         ui.label(RichText::new(status).strong());
-        if widgets::subtle_button(ui, "Actualizar").clicked() {
+        if widgets::subtle_button(ui, tr("Actualizar")).clicked() {
             host.refresh_status();
         }
-        if host.state == BwUi::NotInstalled && widgets::subtle_button(ui, "Cómo instalar").clicked()
+        if host.state == BwUi::NotInstalled
+            && widgets::subtle_button(ui, tr("Cómo instalar")).clicked()
         {
             actions.push(PasswordUiAction::OpenUrl(
                 "https://bitwarden.com/help/cli/".into(),
@@ -378,7 +380,7 @@ pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<Pass
     }
     if let Some(s) = &host.server_url {
         ui.label(
-            RichText::new(format!("Servidor: {s}"))
+            RichText::new(trf(tr("Servidor: {s}"), &[("s", &s)]))
                 .small()
                 .color(pal.text_dim),
         );
@@ -394,7 +396,7 @@ pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<Pass
     let mut changed = false;
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label("Ruta de bw:");
+        ui.label(tr("Ruta de bw:"));
         let r = ui.add(
             egui::TextEdit::singleline(&mut host.config.bw_path)
                 .hint_text("(detectar automáticamente)")
@@ -406,13 +408,13 @@ pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<Pass
         }
     });
     ui.horizontal(|ui| {
-        ui.label("Bloquear tras (min de inactividad, 0 = nunca):");
+        ui.label(tr("Bloquear tras (min de inactividad, 0 = nunca):"));
         changed |= ui
             .add(egui::DragValue::new(&mut host.config.auto_lock_minutes).range(0..=1440))
             .changed();
     });
     ui.horizontal(|ui| {
-        ui.label("Guardar llaves de acceso nuevas en:");
+        ui.label(tr("Guardar llaves de acceso nuevas en:"));
         changed |= ui
             .selectable_value(
                 &mut host.config.default_store,
@@ -424,7 +426,7 @@ pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<Pass
             .selectable_value(
                 &mut host.config.default_store,
                 PasskeyStorage::Local,
-                "Este navegador",
+                tr("Este navegador"),
             )
             .changed();
     });
@@ -433,9 +435,9 @@ pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<Pass
     }
 
     ui.add_space(6.0);
-    ui.label(RichText::new("Llaves de acceso de este navegador").strong());
+    ui.label(RichText::new(tr("Llaves de acceso de este navegador")).strong());
     ui.label(
-        RichText::new("Sus claves privadas se cifran con una clave guardada en el perfil: solo las protegen los permisos del sistema de archivos. Para mayor seguridad usa Bitwarden.")
+        RichText::new(tr("Sus claves privadas se cifran con una clave guardada en el perfil: solo las protegen los permisos del sistema de archivos. Para mayor seguridad usa Bitwarden."))
             .small()
             .color(pal.text_dim),
     );
@@ -451,14 +453,14 @@ pub fn settings_section(ui: &mut egui::Ui, host: &mut PasswordsHost) -> Vec<Pass
         })
         .collect();
     if keys.is_empty() {
-        ui.label(RichText::new("No hay llaves de acceso guardadas.").color(pal.text_dim));
+        ui.label(RichText::new(tr("No hay llaves de acceso guardadas.")).color(pal.text_dim));
     }
     for (id, rp, user) in keys {
         ui.horizontal(|ui| {
             ui.label(RichText::new(rp).strong());
             ui.label(RichText::new(user).color(pal.text_dim));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::subtle_button(ui, "Eliminar").clicked() {
+                if widgets::subtle_button(ui, tr("Eliminar")).clicked() {
                     host.delete_local_passkey(&id);
                 }
             });
