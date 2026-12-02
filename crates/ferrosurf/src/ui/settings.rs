@@ -282,7 +282,7 @@ fn sidebar(ui: &mut Ui, st: &mut SettingsState, page: &mut SettingsPage, pal: &P
             continue;
         }
         any = true;
-        let selected = *p == *page;
+        let selected = p == *page;
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
         if selected {
             ui.painter()

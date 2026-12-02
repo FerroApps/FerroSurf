@@ -896,12 +896,12 @@ fn empty_state(
     for (text, immediate) in suggestions() {
         let r = ui.add_sized(
             [ui.available_width(), 32.0],
-            egui::Button::new(RichText::new(*text).size(13.0).color(pal.text))
+            egui::Button::new(RichText::new(text).size(13.0).color(pal.text))
                 .fill(pal.field)
                 .corner_radius(16),
         );
         if r.clicked() {
-            if *immediate {
+            if immediate {
                 *send = Some((*text).to_string());
             } else {
                 *prefill = Some(text.trim_end_matches('…').to_string() + " ");

@@ -356,7 +356,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
 
     let mut settings = Vec::new();
     for (page, name, kw) in settings_pages() {
-        if !assistant_on && *page == SettingsPage::Assistant {
+        if !assistant_on && page == SettingsPage::Assistant {
             continue;
         }
         if let Some(score) = match_score(
@@ -369,7 +369,7 @@ fn build_entries(p: &Palette, w: &BrowserWindow, env: &Env) -> Vec<Entry> {
                 title: trf(tr("Ajustes: {name}"), &[("name", &name)]),
                 sub: String::new(),
                 shortcut: None,
-                run: Run::Settings(*page),
+                run: Run::Settings(page),
                 score,
             });
         }
