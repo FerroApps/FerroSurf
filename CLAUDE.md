@@ -41,7 +41,13 @@ AI assistant.
 
 ## Conventions
 - English for code, comments and commits (Conventional Commits: `feat:`, `fix:`, `chore:`,
-  `docs:`, `test:`). User-facing UI copy is Spanish.
+  `docs:`, `test:`). Spanish is the SOURCE language of user-facing copy; English comes from
+  the catalog. Adding a string: write `tr("Texto en español")` (or `trf(tr("{n} archivos"),
+  &[("n", &n)])` for values; whole sentences, plurals as separate strings), then add
+  `("Texto en español", "English text")` to `crates/ferrosurf-core/src/i18n/en.rs`.
+  `cargo test -p ferrosurf-core i18n` fails for a `tr("…")` literal (or an internal page
+  `{{T:…}}`/`{{H:…}}`/`{{J:…}}` marker) that has no entry. Not translated: logs, MCP tool
+  names/descriptions, system prompts, ids, brand names, web content.
 - Settings structs use `#[serde(default)]` so old/new settings files always load.
 - UI code never blocks; mutate settings then `mark_settings_dirty()` and push
   `Cmd::App(AppCmd::SettingsChanged)`.
