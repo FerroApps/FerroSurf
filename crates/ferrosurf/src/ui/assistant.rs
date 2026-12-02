@@ -902,7 +902,7 @@ fn empty_state(
         );
         if r.clicked() {
             if immediate {
-                *send = Some((*text).to_string());
+                *send = Some(text.to_string());
             } else {
                 *prefill = Some(text.trim_end_matches('…').to_string() + " ");
             }

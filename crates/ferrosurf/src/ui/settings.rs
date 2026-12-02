@@ -294,19 +294,19 @@ fn sidebar(ui: &mut Ui, st: &mut SettingsState, page: &mut SettingsPage, pal: &P
         ui.painter().text(
             rect.left_center() + vec2(12.0, 0.0),
             egui::Align2::LEFT_CENTER,
-            *glyph,
+            glyph,
             egui::FontId::proportional(17.0),
             color,
         );
         ui.painter().text(
             rect.left_center() + vec2(40.0, 0.0),
             egui::Align2::LEFT_CENTER,
-            *label,
+            label,
             egui::FontId::proportional(13.5),
             color,
         );
         if resp.clicked() {
-            *page = *p;
+            *page = p;
         }
     }
     if !any {
