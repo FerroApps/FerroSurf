@@ -2182,6 +2182,12 @@ fn spawn_self(args: &[&str]) {
 /// Open a URL in the focused window (used by the MCP host for `browser_open_tab`).
 pub fn _unused(_d: Disposition) {}
 
+/// Sets the UI language from `Settings::language` (`system`, `en` or `es`).
+fn apply_language(settings: &ferrosurf_core::Settings) {
+    let lang = LangPref::parse(&settings.language).resolve();
+    ferrosurf_core::i18n::set_lang(lang);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2215,10 +2221,4 @@ mod tests {
         assert!(parsed.restore_session && parsed.urls.is_empty());
         assert_eq!(parsed.profile.as_deref(), Some("p-123"));
     }
-}
-
-/// Sets the UI language from `Settings::language` (`system`, `en` or `es`).
-fn apply_language(settings: &ferrosurf_core::Settings) {
-    let lang = LangPref::parse(&settings.language).resolve();
-    ferrosurf_core::i18n::set_lang(lang);
 }

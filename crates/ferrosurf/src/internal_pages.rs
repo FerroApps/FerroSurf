@@ -68,14 +68,11 @@ fn json_list(items: &[(String, String)]) -> String {
 fn localize(template: &'static str) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
-    loop {
-        let Some(start) = ["{{T:", "{{H:", "{{J:"]
-            .iter()
-            .filter_map(|m| rest.find(m))
-            .min()
-        else {
-            break;
-        };
+    while let Some(start) = ["{{T:", "{{H:", "{{J:"]
+        .iter()
+        .filter_map(|m| rest.find(m))
+        .min()
+    {
         out.push_str(&rest[..start]);
         let marker = &rest[start..];
         let Some(end) = marker.find("}}") else {
