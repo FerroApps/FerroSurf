@@ -2,6 +2,7 @@
 
 use egui::{Color32, Rect, RichText, Sense, Stroke, Ui, Vec2};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::{tr, trf};
 use ferrosurf_core::{BookmarkId, BookmarkNode};
 
 use super::library::BmDrag;
@@ -18,23 +19,24 @@ pub fn toolbar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec
         .unwrap_or((false, false, false, false));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
-        if widgets::icon_button(ui, icon::ARROW_LEFT, "Atrás (Alt+←)", can_back).clicked() {
+        if widgets::icon_button(ui, icon::ARROW_LEFT, tr("Atrás (Alt+←)"), can_back).clicked() {
             cmds.push(Cmd::Action(Action::Back));
         }
-        if widgets::icon_button(ui, icon::ARROW_RIGHT, "Adelante (Alt+→)", can_fwd).clicked() {
+        if widgets::icon_button(ui, icon::ARROW_RIGHT, tr("Adelante (Alt+→)"), can_fwd).clicked()
+        {
             cmds.push(Cmd::Action(Action::Forward));
         }
         if loading {
-            if widgets::icon_button(ui, icon::X, "Detener (Esc)", true).clicked() {
+            if widgets::icon_button(ui, icon::X, tr("Detener (Esc)"), true).clicked() {
                 cmds.push(Cmd::Action(Action::Stop));
             }
-        } else if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, "Recargar (Ctrl+R)", has_tab)
+        } else if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, tr("Recargar (Ctrl+R)"), has_tab)
             .clicked()
         {
             cmds.push(Cmd::Action(Action::Reload));
         }
         if env.profile.settings.appearance.show_home_button
-            && widgets::icon_button(ui, icon::HOUSE, "Página de inicio", true).clicked()
+            && widgets::icon_button(ui, icon::HOUSE, tr("Página de inicio"), true).clicked()
         {
             cmds.push(Cmd::Action(Action::Home));
         }
@@ -49,7 +51,7 @@ pub fn toolbar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec
                 && widgets::badge_button(
                     ui,
                     icon::SPARKLE,
-                    "Asistente IA (Ctrl+J)",
+                    tr("Asistente IA (Ctrl+J)"),
                     None,
                     w.chrome.assistant_open,
                 )
@@ -59,7 +61,7 @@ pub fn toolbar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec
             }
             downloads_button(ui, w, env, cmds);
             if !env.profile.extensions.list().is_empty()
-                && widgets::icon_button(ui, icon::PUZZLE_PIECE, "Extensiones", true).clicked()
+                && widgets::icon_button(ui, icon::PUZZLE_PIECE, tr("Extensiones"), true).clicked()
             {
                 w.chrome.open_settings(SettingsPage::Extensions);
             }
@@ -93,7 +95,13 @@ fn shield_button(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
             blocked.to_string()
         }
     });
-    let resp = widgets::badge_button(ui, glyph, "Protección contra rastreadores", badge, false);
+    let resp = widgets::badge_button(
+        ui,
+        glyph,
+        tr("Protección contra rastreadores"),
+        badge,
+        false,
+    );
     egui::Popup::from_toggle_button_response(&resp)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
@@ -106,7 +114,10 @@ fn shield_button(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
                 .strong(),
             );
             ui.add_space(4.0);
-            ui.label(format!("Bloqueados en esta página: {blocked}"));
+            ui.label(trf(
+                tr("Bloqueados en esta página: {blocked}"),
+                &[("blocked", &blocked)],
+            ));
             ui.label(
                 RichText::new(format!(
                     "Total en esta sesión: {}",
@@ -117,7 +128,7 @@ fn shield_button(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
             ui.add_space(6.0);
             let mut on = enabled;
             if ui
-                .checkbox(&mut on, "Bloquear anuncios y rastreadores")
+                .checkbox(&mut on, tr("Bloquear anuncios y rastreadores"))
                 .changed()
             {
                 env.profile.settings.privacy.block_trackers = on;
@@ -125,7 +136,7 @@ fn shield_button(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
                 cmds.push(Cmd::App(AppCmd::SettingsChanged));
                 cmds.push(Cmd::Action(Action::Reload));
             }
-            if ui.link("Ajustes de privacidad…").clicked() {
+            if ui.link(tr("Ajustes de privacidad…")).clicked() {
                 w.chrome.open_settings(SettingsPage::Privacy);
             }
         });
@@ -140,7 +151,7 @@ fn downloads_button(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mu
     let resp = widgets::badge_button(
         ui,
         icon::DOWNLOAD_SIMPLE,
-        "Descargas (Ctrl+Shift+Y)",
+        tr("Descargas (Ctrl+Shift+Y)"),
         (active > 0).then(|| active.to_string()),
         w.chrome.library == Some(LibraryTab::Downloads),
     );
@@ -185,9 +196,9 @@ fn profile_button(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut 
                 ui.label(RichText::new(&env.profile.profile.name).strong());
                 ui.label(
                     RichText::new(if w.guest {
-                        "Sesión de invitado"
+                        tr("Sesión de invitado")
                     } else {
-                        "Perfil activo"
+                        tr("Perfil activo")
                     })
                     .small()
                     .color(pal.text_dim),
@@ -243,7 +254,7 @@ fn menu_item(ui: &mut Ui, glyph: &str, label: &str, shortcut: Option<String>) ->
 }
 
 fn main_menu(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<Cmd>) {
-    let resp = widgets::icon_button(ui, icon::LIST, "Menú", true);
+    let resp = widgets::icon_button(ui, icon::LIST, tr("Menú"), true);
     let km = env.keymap;
     egui::Popup::menu(&resp).show(|ui| {
         ui.set_min_width(270.0);
@@ -268,7 +279,7 @@ fn main_menu(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<C
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .button(icon::CORNERS_OUT)
-                    .on_hover_text("Pantalla completa (F11)")
+                    .on_hover_text(tr("Pantalla completa (F11)"))
                     .clicked()
                 {
                     cmds.push(Cmd::Action(Action::Fullscreen));
@@ -291,51 +302,54 @@ fn main_menu(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<C
             item(ui, icon::SPARKLE, Action::ToggleAssistant, cmds);
         }
         item(ui, icon::CAMERA, Action::Screenshot, cmds);
-        ui.menu_button(format!("{}  Más herramientas", icon::WRENCH), |ui| {
-            if menu_item(
-                ui,
-                icon::CODE,
-                &Action::ViewSource.label(),
-                km.shortcut_for(Action::ViewSource),
-            ) {
-                cmds.push(Cmd::Action(Action::ViewSource));
-            }
-            if menu_item(
-                ui,
-                icon::BUG,
-                &Action::DevTools.label(),
-                km.shortcut_for(Action::DevTools),
-            ) {
-                cmds.push(Cmd::Action(Action::DevTools));
-            }
-            if menu_item(
-                ui,
-                icon::SIDEBAR,
-                &Action::ToggleVerticalTabs.label(),
-                km.shortcut_for(Action::ToggleVerticalTabs),
-            ) {
-                cmds.push(Cmd::Action(Action::ToggleVerticalTabs));
-            }
-            if menu_item(
-                ui,
-                icon::BOOKMARK_SIMPLE,
-                &Action::ToggleBookmarksBar.label(),
-                km.shortcut_for(Action::ToggleBookmarksBar),
-            ) {
-                cmds.push(Cmd::Action(Action::ToggleBookmarksBar));
-            }
-            if menu_item(
-                ui,
-                icon::BROOM,
-                &Action::ClearBrowsingData.label(),
-                km.shortcut_for(Action::ClearBrowsingData),
-            ) {
-                cmds.push(Cmd::Action(Action::ClearBrowsingData));
-            }
-            if menu_item(ui, icon::PLUGS_CONNECTED, "Conexión MCP", None) {
-                w.chrome.open_settings(SettingsPage::Mcp);
-            }
-        });
+        ui.menu_button(
+            format!("{}  {}", icon::WRENCH, tr("Más herramientas")),
+            |ui| {
+                if menu_item(
+                    ui,
+                    icon::CODE,
+                    &Action::ViewSource.label(),
+                    km.shortcut_for(Action::ViewSource),
+                ) {
+                    cmds.push(Cmd::Action(Action::ViewSource));
+                }
+                if menu_item(
+                    ui,
+                    icon::BUG,
+                    &Action::DevTools.label(),
+                    km.shortcut_for(Action::DevTools),
+                ) {
+                    cmds.push(Cmd::Action(Action::DevTools));
+                }
+                if menu_item(
+                    ui,
+                    icon::SIDEBAR,
+                    &Action::ToggleVerticalTabs.label(),
+                    km.shortcut_for(Action::ToggleVerticalTabs),
+                ) {
+                    cmds.push(Cmd::Action(Action::ToggleVerticalTabs));
+                }
+                if menu_item(
+                    ui,
+                    icon::BOOKMARK_SIMPLE,
+                    &Action::ToggleBookmarksBar.label(),
+                    km.shortcut_for(Action::ToggleBookmarksBar),
+                ) {
+                    cmds.push(Cmd::Action(Action::ToggleBookmarksBar));
+                }
+                if menu_item(
+                    ui,
+                    icon::BROOM,
+                    &Action::ClearBrowsingData.label(),
+                    km.shortcut_for(Action::ClearBrowsingData),
+                ) {
+                    cmds.push(Cmd::Action(Action::ClearBrowsingData));
+                }
+                if menu_item(ui, icon::PLUGS_CONNECTED, tr("Conexión MCP"), None) {
+                    w.chrome.open_settings(SettingsPage::Mcp);
+                }
+            },
+        );
         ui.separator();
         item(ui, icon::GEAR_SIX, Action::ShowSettings, cmds);
         item(ui, icon::INFO, Action::About, cmds);
@@ -455,7 +469,8 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
             if !other.is_empty() {
                 let resp = ui.add(
                     egui::Button::new(
-                        RichText::new(format!("{}  Otros marcadores", icon::FOLDER)).small(),
+                        RichText::new(format!("{}  {}", icon::FOLDER, tr("Otros marcadores")))
+                            .small(),
                     )
                     .fill(Color32::TRANSPARENT),
                 );
@@ -480,7 +495,7 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
         if ui
             .add_enabled(
                 current.is_some(),
-                egui::Button::new(format!("{}  Añadir página actual", icon::STAR)),
+                egui::Button::new(format!("{}  {}", icon::STAR, tr("Añadir página actual"))),
             )
             .clicked()
         {
@@ -490,7 +505,7 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
             ui.close();
         }
         if ui
-            .button(format!("{}  Nueva carpeta", icon::FOLDER_PLUS))
+            .button(format!("{}  {}", icon::FOLDER_PLUS, tr("Nueva carpeta")))
             .clicked()
         {
             ops.push(BarOp::NewFolder {
@@ -500,7 +515,11 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
         }
         ui.separator();
         if ui
-            .button(format!("{}  Gestionar marcadores", icon::BOOKMARKS_SIMPLE))
+            .button(format!(
+                "{}  {}",
+                icon::BOOKMARKS_SIMPLE,
+                tr("Gestionar marcadores")
+            ))
             .clicked()
         {
             cmds.push(Cmd::Action(Action::ShowBookmarks));
@@ -526,7 +545,7 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
             .fixed_pos(bar.response.rect.left_bottom() + Vec2::new(8.0, 4.0))
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(RichText::new("Nombre de la carpeta").small());
+                    ui.label(RichText::new(tr("Nombre de la carpeta")).small());
                     let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(220.0));
                     r.request_focus();
                     if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -535,10 +554,10 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
                         done = Some(false);
                     }
                     ui.horizontal(|ui| {
-                        if widgets::accent_button(ui, "Guardar").clicked() {
+                        if widgets::accent_button(ui, tr("Guardar")).clicked() {
                             done = Some(true);
                         }
-                        if widgets::subtle_button(ui, "Cancelar").clicked() {
+                        if widgets::subtle_button(ui, tr("Cancelar")).clicked() {
                             done = Some(false);
                         }
                     });
@@ -583,12 +602,12 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
             BarOp::NewFolder { parent } => env
                 .profile
                 .bookmarks
-                .add_folder(parent, "Nueva carpeta")
+                .add_folder(parent, tr("Nueva carpeta"))
                 .map(|id| {
                     ui.ctx().data_mut(|d| {
                         d.insert_temp(
                             egui::Id::new("bar-rename"),
-                            (id, "Nueva carpeta".to_string()),
+                            (id, tr("Nueva carpeta").to_string()),
                         )
                     });
                 }),
@@ -604,7 +623,7 @@ pub fn bookmarks_bar(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
             BarOp::Rename(id, title) => env.profile.bookmarks.rename(id, title.trim()),
         };
         if let Err(e) = res {
-            env.shared.toast(&format!("Marcadores: {e}"));
+            env.shared.toast(&trf(tr("Marcadores: {e}"), &[("e", &e)]));
         }
     }
 }
@@ -722,7 +741,7 @@ fn bookmark_bar_item(
                     }
                     ui.separator();
                     if ui
-                        .button(format!("{}  Nueva carpeta", icon::FOLDER_PLUS))
+                        .button(format!("{}  {}", icon::FOLDER_PLUS, tr("Nueva carpeta")))
                         .clicked()
                     {
                         ops.push(BarOp::NewFolder {
@@ -780,13 +799,21 @@ fn bookmark_bar_item(
             let title = title.clone();
             resp.clone().context_menu(|ui| {
                 if ui
-                    .button(format!("{}  Nueva carpeta dentro", icon::FOLDER_PLUS))
+                    .button(format!(
+                        "{}  {}",
+                        icon::FOLDER_PLUS,
+                        tr("Nueva carpeta dentro")
+                    ))
                     .clicked()
                 {
                     ops.push(BarOp::NewFolder { parent: id });
                 }
                 if ui
-                    .button(format!("{}  Añadir página actual aquí", icon::STAR))
+                    .button(format!(
+                        "{}  {}",
+                        icon::STAR,
+                        tr("Añadir página actual aquí")
+                    ))
                     .clicked()
                 {
                     ops.push(BarOp::AddCurrent { parent: id });
@@ -801,7 +828,7 @@ fn bookmark_bar_item(
                 }
                 ui.separator();
                 if ui
-                    .button(format!("{}  Eliminar carpeta", icon::TRASH))
+                    .button(format!("{}  {}", icon::TRASH, tr("Eliminar carpeta")))
                     .clicked()
                 {
                     ops.push(BarOp::Remove(id));

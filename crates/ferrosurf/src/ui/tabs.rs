@@ -2,6 +2,7 @@
 
 use egui::{Color32, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::tr;
 
 use super::{Palette, widgets};
 use crate::actions::Action;
@@ -45,7 +46,11 @@ fn snapshot(w: &BrowserWindow) -> Vec<TabView> {
 
 fn tab_context_menu(ui: &mut Ui, id: TabId, pinned: bool, cmds: &mut Vec<Cmd>) {
     if ui
-        .button(format!("{}  Nueva pestaña a la derecha", icon::PLUS))
+        .button(format!(
+            "{}  {}",
+            icon::PLUS,
+            tr("Nueva pestaña a la derecha")
+        ))
         .clicked()
     {
         cmds.push(Cmd::ActivateTab(id));
@@ -64,14 +69,14 @@ fn tab_context_menu(ui: &mut Ui, id: TabId, pinned: bool, cmds: &mut Vec<Cmd>) {
         .button(format!(
             "{}  {}",
             icon::PUSH_PIN,
-            if pinned { "Desfijar" } else { "Fijar" }
+            if pinned { tr("Desfijar") } else { tr("Fijar") }
         ))
         .clicked()
     {
         cmds.push(Cmd::TogglePin(id));
     }
     if ui
-        .button(format!("{}  Añadir a marcadores", icon::STAR))
+        .button(format!("{}  {}", icon::STAR, tr("Añadir a marcadores")))
         .clicked()
     {
         cmds.push(Cmd::ActivateTab(id));
@@ -81,10 +86,13 @@ fn tab_context_menu(ui: &mut Ui, id: TabId, pinned: bool, cmds: &mut Vec<Cmd>) {
     if ui.button(format!("{}  Cerrar", icon::X)).clicked() {
         cmds.push(Cmd::CloseTab(id));
     }
-    if ui.button("      Cerrar las demás pestañas").clicked() {
+    if ui.button(tr("      Cerrar las demás pestañas")).clicked() {
         cmds.push(Cmd::CloseOtherTabs(id));
     }
-    if ui.button("      Cerrar pestañas a la derecha").clicked() {
+    if ui
+        .button(tr("      Cerrar pestañas a la derecha"))
+        .clicked()
+    {
         cmds.push(Cmd::CloseTabsToRight(id));
     }
     if ui
@@ -438,7 +446,7 @@ pub fn tab_strip(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
             ctx.request_repaint();
         }
         ui.add_space(4.0);
-        if widgets::icon_button(ui, icon::PLUS, "Nueva pestaña (Ctrl+T)", true).clicked() {
+        if widgets::icon_button(ui, icon::PLUS, tr("Nueva pestaña (Ctrl+T)"), true).clicked() {
             cmds.push(Cmd::Action(Action::NewTab));
         }
         // Double click on empty strip opens a new tab.
@@ -449,7 +457,7 @@ pub fn tab_strip(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
         }
         resp.context_menu(|ui| {
             if ui
-                .button(format!("{}  Nueva pestaña", icon::PLUS))
+                .button(format!("{}  {}", icon::PLUS, tr("Nueva pestaña")))
                 .clicked()
             {
                 cmds.push(Cmd::Action(Action::NewTab));
@@ -464,7 +472,7 @@ pub fn tab_strip(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut V
                 cmds.push(Cmd::Action(Action::ReopenClosedTab));
             }
             if ui
-                .button(format!("{}  Pestañas verticales", icon::SIDEBAR))
+                .button(format!("{}  {}", icon::SIDEBAR, tr("Pestañas verticales")))
                 .clicked()
             {
                 cmds.push(Cmd::Action(Action::ToggleVerticalTabs));
@@ -492,7 +500,8 @@ pub fn vertical_tabs(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
             widgets::letter_avatar(ui, &env.profile.profile.initial(), color, 22.0);
             ui.label(egui::RichText::new(&env.profile.profile.name).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::icon_button(ui, icon::ROWS, "Pestañas horizontales", true).clicked() {
+                if widgets::icon_button(ui, icon::ROWS, tr("Pestañas horizontales"), true).clicked()
+                {
                     cmds.push(Cmd::Action(Action::ToggleVerticalTabs));
                 }
             });
@@ -533,7 +542,7 @@ pub fn vertical_tabs(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
         egui::Button::new(if narrow {
             icon::PLUS.to_string()
         } else {
-            format!("{}  Nueva pestaña", icon::PLUS)
+            format!("{}  {}", icon::PLUS, tr("Nueva pestaña"))
         })
         .fill(Color32::TRANSPARENT),
     );

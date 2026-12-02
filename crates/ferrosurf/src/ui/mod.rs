@@ -1,5 +1,6 @@
 //! The browser chrome, drawn with egui around (and on top of) the Servo content area.
 
+use ferrosurf_core::i18n::tr;
 pub mod assistant;
 pub mod devtools;
 pub mod dialogs;
@@ -482,7 +483,7 @@ fn content_area(
                         .size(56.0)
                         .color(pal.text_dim),
                 );
-                ui.heading("Esta pestaña ha dejado de funcionar");
+                ui.heading(tr("Esta pestaña ha dejado de funcionar"));
                 ui.label(egui::RichText::new(reason).color(pal.text_dim).small());
                 ui.add_space(12.0);
                 if widgets::accent_button(ui, &format!("{}  Recargar", icon::ARROW_CLOCKWISE))
@@ -582,13 +583,13 @@ fn mcp_approval(ctx: &egui::Context, env: &mut Env, cmds: &mut Vec<Cmd>, pal: &P
             ui.label(format!("Solicitud: {desc}"));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                if widgets::accent_button(ui, "Permitir").clicked() {
+                if widgets::accent_button(ui, tr("Permitir")).clicked() {
                     decision = Some((true, false));
                 }
-                if widgets::subtle_button(ui, "Permitir durante esta sesión").clicked() {
+                if widgets::subtle_button(ui, tr("Permitir durante esta sesión")).clicked() {
                     decision = Some((true, true));
                 }
-                if widgets::subtle_button(ui, "Denegar").clicked() {
+                if widgets::subtle_button(ui, tr("Denegar")).clicked() {
                     decision = Some((false, false));
                 }
             });

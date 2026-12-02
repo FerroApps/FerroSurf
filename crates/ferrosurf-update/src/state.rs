@@ -2,6 +2,7 @@
 //! file it persists. Pure: the app drives it from its UI thread and from
 //! the worker threads that run checks and installs.
 
+use ferrosurf_core::i18n::tr;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -135,7 +136,7 @@ impl Phase {
                 mb(*t)
             ),
             Self::Downloading { received, .. } => format!("Descargando… {}", mb(*received)),
-            Self::Verifying => "Comprobando la suma SHA-256…".to_owned(),
+            Self::Verifying => tr("Comprobando la suma SHA-256…").to_owned(),
             Self::Installing => "Instalando…".to_owned(),
             Self::Checking { .. } => "Buscando actualizaciones…".to_owned(),
             _ => String::new(),

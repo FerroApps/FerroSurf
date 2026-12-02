@@ -169,6 +169,12 @@ crates/
 - **Páginas internas:** `ferro://newtab`, `ferro://about`, `ferro://error` se sirven con un
   `ProtocolHandler` propio; `ferro-extension://<id>/` sirve recursos de extensiones.
 
+## Idioma
+
+La interfaz está en español e inglés. Por defecto sigue el idioma del sistema (`LANG`);
+puedes elegirlo en **Ajustes → Apariencia → Idioma**. Para añadir o corregir textos, ver
+la sección de i18n en `CLAUDE.md` (el catálogo inglés está en `crates/ferrosurf-core/src/i18n/en.rs`).
+
 ## Datos
 
 - Linux: `~/.local/share/FerroSurf/` · Windows: `%APPDATA%\FerroApps\FerroSurf\data\`

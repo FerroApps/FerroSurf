@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ferrosurf-core.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 serde.workspace = true

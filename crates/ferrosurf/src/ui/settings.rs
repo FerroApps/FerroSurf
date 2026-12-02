@@ -1,9 +1,11 @@
 //! The settings window: a large centered window with a searchable sidebar and one page per area.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::collections::{BTreeMap, HashMap};
 
 use egui::{Align, Color32, Layout, RichText, Sense, Ui, vec2};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::LangPref;
 use ferrosurf_core::import::{self, DetectedBrowser};
 use ferrosurf_core::permissions::{Decision, PermissionKind};
 use ferrosurf_core::profile::PROFILE_COLORS;
@@ -63,110 +65,112 @@ pub struct SettingsState {
     goto: Option<SettingsPage>,
 }
 
-const PAGES: &[(SettingsPage, &str, &str, &str)] = &[
-    (
-        SettingsPage::Appearance,
-        icon::PALETTE,
-        "Apariencia",
-        "tema color acento oscuro claro densidad pestañas fuente escala",
-    ),
-    (
-        SettingsPage::Startup,
-        icon::HOUSE,
-        "Inicio",
-        "inicio pagina de inicio nueva pestaña sesion arranque",
-    ),
-    (
-        SettingsPage::Search,
-        icon::MAGNIFYING_GLASS,
-        "Búsqueda",
-        "buscador motor sugerencias palabra clave",
-    ),
-    (
-        SettingsPage::Privacy,
-        icon::SHIELD_CHECK,
-        "Privacidad y seguridad",
-        "rastreadores https cookies historial permisos borrar datos",
-    ),
-    (
-        SettingsPage::Downloads,
-        icon::DOWNLOAD_SIMPLE,
-        "Descargas",
-        "carpeta descargar guardar",
-    ),
-    (
-        SettingsPage::Assistant,
-        icon::SPARKLE,
-        "Asistente IA",
-        "ia claude anthropic ollama modelo clave api openai",
-    ),
-    (
-        SettingsPage::Mcp,
-        icon::PLUG,
-        "MCP",
-        "servidor agentes herramientas protocolo",
-    ),
-    (
-        SettingsPage::Extensions,
-        icon::PUZZLE_PIECE,
-        "Extensiones",
-        "complementos addons instalar",
-    ),
-    (
-        SettingsPage::Plugins,
-        icon::CUBE,
-        "Plugins nativos",
-        "wasm rust plugins complementos",
-    ),
-    (
-        SettingsPage::Passwords,
-        icon::KEY,
-        "Contraseñas y passkeys",
-        "bitwarden contraseñas claves passkeys webauthn",
-    ),
-    (
-        SettingsPage::Sidebar,
-        icon::SIDEBAR_SIMPLE,
-        "Panel lateral",
-        "barra lateral paneles web",
-    ),
-    (
-        SettingsPage::Profiles,
-        icon::USERS,
-        "Perfiles",
-        "usuarios cuentas invitado",
-    ),
-    (
-        SettingsPage::Shortcuts,
-        icon::KEYBOARD,
-        "Atajos de teclado",
-        "teclas combinaciones",
-    ),
-    (
-        SettingsPage::Import,
-        icon::UPLOAD_SIMPLE,
-        "Importar datos",
-        "marcadores historial chrome firefox exportar",
-    ),
-    (
-        SettingsPage::Advanced,
-        icon::GEAR,
-        "Avanzado",
-        "user agent devtools suspension pestañas carpeta",
-    ),
-    (
-        SettingsPage::Updates,
-        icon::ARROW_CIRCLE_UP,
-        "Actualizaciones",
-        "actualizar version nueva buscar novedades",
-    ),
-    (
-        SettingsPage::About,
-        icon::INFO,
-        "Acerca de",
-        "version motor servo",
-    ),
-];
+fn pages() -> Vec<(SettingsPage, &'static str, &'static str, &'static str)> {
+    vec![
+        (
+            SettingsPage::Appearance,
+            icon::PALETTE,
+            tr("Apariencia"),
+            tr("tema color acento oscuro claro densidad pestañas fuente escala idioma"),
+        ),
+        (
+            SettingsPage::Startup,
+            icon::HOUSE,
+            tr("Inicio"),
+            tr("inicio pagina de inicio nueva pestaña sesion arranque"),
+        ),
+        (
+            SettingsPage::Search,
+            icon::MAGNIFYING_GLASS,
+            tr("Búsqueda"),
+            "buscador motor sugerencias palabra clave",
+        ),
+        (
+            SettingsPage::Privacy,
+            icon::SHIELD_CHECK,
+            tr("Privacidad y seguridad"),
+            "rastreadores https cookies historial permisos borrar datos",
+        ),
+        (
+            SettingsPage::Downloads,
+            icon::DOWNLOAD_SIMPLE,
+            tr("Descargas"),
+            tr("carpeta descargar guardar"),
+        ),
+        (
+            SettingsPage::Assistant,
+            icon::SPARKLE,
+            tr("Asistente IA"),
+            "ia claude anthropic ollama modelo clave api openai",
+        ),
+        (
+            SettingsPage::Mcp,
+            icon::PLUG,
+            "MCP",
+            "servidor agentes herramientas protocolo",
+        ),
+        (
+            SettingsPage::Extensions,
+            icon::PUZZLE_PIECE,
+            tr("Extensiones"),
+            "complementos addons instalar",
+        ),
+        (
+            SettingsPage::Plugins,
+            icon::CUBE,
+            tr("Plugins nativos"),
+            "wasm rust plugins complementos",
+        ),
+        (
+            SettingsPage::Passwords,
+            icon::KEY,
+            tr("Contraseñas y passkeys"),
+            tr("bitwarden contraseñas claves passkeys webauthn"),
+        ),
+        (
+            SettingsPage::Sidebar,
+            icon::SIDEBAR_SIMPLE,
+            tr("Panel lateral"),
+            "barra lateral paneles web",
+        ),
+        (
+            SettingsPage::Profiles,
+            icon::USERS,
+            tr("Perfiles"),
+            "usuarios cuentas invitado",
+        ),
+        (
+            SettingsPage::Shortcuts,
+            icon::KEYBOARD,
+            tr("Atajos de teclado"),
+            "teclas combinaciones",
+        ),
+        (
+            SettingsPage::Import,
+            icon::UPLOAD_SIMPLE,
+            tr("Importar datos"),
+            "marcadores historial chrome firefox exportar",
+        ),
+        (
+            SettingsPage::Advanced,
+            icon::GEAR,
+            tr("Avanzado"),
+            tr("user agent devtools suspension pestañas carpeta"),
+        ),
+        (
+            SettingsPage::Updates,
+            icon::ARROW_CIRCLE_UP,
+            tr("Actualizaciones"),
+            tr("actualizar version nueva buscar novedades"),
+        ),
+        (
+            SettingsPage::About,
+            icon::INFO,
+            tr("Acerca de"),
+            "version motor servo",
+        ),
+    ]
+}
 
 // ───────────────────────────── entry point ─────────────────────────────
 
@@ -183,7 +187,7 @@ pub fn window(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds: &
     );
     let mut open = true;
 
-    egui::Window::new(RichText::new("Ajustes").strong())
+    egui::Window::new(RichText::new(tr("Ajustes")).strong())
         .id(egui::Id::new("ferrosurf_settings_window"))
         .open(&mut open)
         .collapsible(false)
@@ -229,7 +233,7 @@ pub fn window(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds: &
                                     .show(ui, |ui| {
                                         ui.set_width((ui.available_width()).max(300.0));
                                         ui.spacing_mut().item_spacing.y = 8.0;
-                                        let title = PAGES
+                                        let title = pages()
                                             .iter()
                                             .find(|p| p.0 == page)
                                             .map(|p| (p.1, p.2))
@@ -262,19 +266,23 @@ pub fn window(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds: &
 fn sidebar(ui: &mut Ui, st: &mut SettingsState, page: &mut SettingsPage, pal: &Palette) {
     ui.add(
         egui::TextEdit::singleline(&mut st.filter)
-            .hint_text(format!("{}  Buscar en ajustes", icon::MAGNIFYING_GLASS))
+            .hint_text(format!(
+                "{}  {}",
+                icon::MAGNIFYING_GLASS,
+                tr("Buscar en ajustes")
+            ))
             .desired_width(f32::INFINITY),
     );
     ui.add_space(6.0);
     let q = st.filter.trim().to_lowercase();
     ui.spacing_mut().item_spacing.y = 2.0;
     let mut any = false;
-    for (p, glyph, label, keywords) in PAGES {
+    for (p, glyph, label, keywords) in pages() {
         if !q.is_empty() && !label.to_lowercase().contains(&q) && !keywords.contains(&q) {
             continue;
         }
         any = true;
-        let selected = *p == *page;
+        let selected = p == *page;
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
         if selected {
             ui.painter()
@@ -286,23 +294,23 @@ fn sidebar(ui: &mut Ui, st: &mut SettingsState, page: &mut SettingsPage, pal: &P
         ui.painter().text(
             rect.left_center() + vec2(12.0, 0.0),
             egui::Align2::LEFT_CENTER,
-            *glyph,
+            glyph,
             egui::FontId::proportional(17.0),
             color,
         );
         ui.painter().text(
             rect.left_center() + vec2(40.0, 0.0),
             egui::Align2::LEFT_CENTER,
-            *label,
+            label,
             egui::FontId::proportional(13.5),
             color,
         );
         if resp.clicked() {
-            *page = *p;
+            *page = p;
         }
     }
     if !any {
-        ui.label(RichText::new("Sin resultados").color(pal.text_dim));
+        ui.label(RichText::new(tr("Sin resultados")).color(pal.text_dim));
     }
 }
 
@@ -552,21 +560,43 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         parse_hex(&env.profile.profile.color).unwrap_or(Color32::from_rgb(0xff, 0x6a, 0x3d));
     let ap = &mut env.profile.settings.appearance;
 
-    widgets::section(ui, "Tema");
+    let mut lang = LangPref::parse(&env.profile.settings.language);
+    let mut lang_changed = false;
+    widgets::section(ui, tr("Idioma"));
     card(ui, |ui| {
-        row(ui, "Tema", "Claro, oscuro o el del sistema", |ui| {
+        row(ui, tr("Idioma"), tr("Idioma de la interfaz"), |ui| {
+            // Option names are shown in their own language, so they are not translated.
+            lang_changed = segmented(
+                ui,
+                &mut lang,
+                &[
+                    (LangPref::System, "Sistema"),
+                    (LangPref::En, "English"),
+                    (LangPref::Es, "Español"),
+                ],
+            );
+        });
+    });
+    if lang_changed {
+        env.profile.settings.language = lang.as_str().to_string();
+        ch = true;
+    }
+
+    widgets::section(ui, tr("Tema"));
+    card(ui, |ui| {
+        row(ui, tr("Tema"), tr("Claro, oscuro o el del sistema"), |ui| {
             ch |= segmented(
                 ui,
                 &mut ap.theme,
                 &[
-                    (ThemeMode::System, "Sistema"),
-                    (ThemeMode::Light, "Claro"),
-                    (ThemeMode::Dark, "Oscuro"),
+                    (ThemeMode::System, tr("Sistema")),
+                    (ThemeMode::Light, tr("Claro")),
+                    (ThemeMode::Dark, tr("Oscuro")),
                 ],
             );
         });
         sep(ui);
-        ui.label("Color de acento");
+        ui.label(tr("Color de acento"));
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let is_profile = ap.accent.is_empty();
@@ -575,7 +605,7 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                 profile_color,
                 is_profile,
                 Some(icon::USER),
-                "Color del perfil",
+                tr("Color del perfil"),
             )
             .clicked()
             {
@@ -600,37 +630,37 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                 ap.accent = to_hex(custom);
                 ch = true;
             }
-            ui.label("Personalizado");
+            ui.label(tr("Personalizado"));
         });
-        dim(ui, "«Perfil» usa el color del perfil activo.");
+        dim(ui, tr("«Perfil» usa el color del perfil activo."));
     });
 
-    widgets::section(ui, "Interfaz");
+    widgets::section(ui, tr("Interfaz"));
     card(ui, |ui| {
         row(
             ui,
-            "Densidad",
-            "Espacio alrededor de pestañas y barras",
+            tr("Densidad"),
+            tr("Espacio alrededor de pestañas y barras"),
             |ui| {
                 ch |= segmented(
                     ui,
                     &mut ap.density,
                     &[
-                        (Density::Compact, "Compacta"),
-                        (Density::Comfortable, "Cómoda"),
-                        (Density::Spacious, "Amplia"),
+                        (Density::Compact, tr("Compacta")),
+                        (Density::Comfortable, tr("Cómoda")),
+                        (Density::Spacious, tr("Amplia")),
                     ],
                 );
             },
         );
         sep(ui);
-        row(ui, "Disposición de pestañas", "", |ui| {
+        row(ui, tr("Disposición de pestañas"), "", |ui| {
             ch |= segmented(
                 ui,
                 &mut ap.tab_layout,
                 &[
-                    (TabLayout::Horizontal, "Horizontal"),
-                    (TabLayout::Vertical, "Vertical"),
+                    (TabLayout::Horizontal, tr("Horizontal")),
+                    (TabLayout::Vertical, tr("Vertical")),
                 ],
             );
         });
@@ -638,30 +668,35 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         ch |= toggle(
             ui,
             &mut ap.show_bookmarks_bar,
-            "Mostrar barra de marcadores",
+            tr("Mostrar barra de marcadores"),
             "",
         );
         sep(ui);
-        ch |= toggle(ui, &mut ap.show_home_button, "Mostrar botón de inicio", "");
+        ch |= toggle(
+            ui,
+            &mut ap.show_home_button,
+            tr("Mostrar botón de inicio"),
+            "",
+        );
         sep(ui);
         ch |= toggle(
             ui,
             &mut ap.show_status_bubble,
-            "Burbuja de estado",
-            "Muestra la dirección de los enlaces al pasar el ratón",
+            tr("Burbuja de estado"),
+            tr("Muestra la dirección de los enlaces al pasar el ratón"),
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut ap.web_dark_mode,
-            "Modo oscuro en páginas web",
-            "Pide a los sitios que usen su tema oscuro",
+            tr("Modo oscuro en páginas web"),
+            tr("Pide a los sitios que usen su tema oscuro"),
         );
     });
 
-    widgets::section(ui, "Tamaño y forma");
+    widgets::section(ui, tr("Tamaño y forma"));
     card(ui, |ui| {
-        row(ui, "Escala de la interfaz", "", |ui| {
+        row(ui, tr("Escala de la interfaz"), "", |ui| {
             ch |= deferred_slider(
                 ui,
                 &mut st.scale_edit,
@@ -672,7 +707,7 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
             );
         });
         sep(ui);
-        row(ui, "Tamaño de fuente", "", |ui| {
+        row(ui, tr("Tamaño de fuente"), "", |ui| {
             ch |= deferred_slider(
                 ui,
                 &mut st.font_edit,
@@ -683,7 +718,7 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
             );
         });
         sep(ui);
-        row(ui, "Radio de las esquinas", "", |ui| {
+        row(ui, tr("Radio de las esquinas"), "", |ui| {
             ch |= deferred_slider(
                 ui,
                 &mut st.radius_edit,
@@ -700,32 +735,32 @@ fn appearance(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
 fn startup(ui: &mut Ui, env: &mut Env) -> bool {
     let mut ch = false;
     let s = &mut env.profile.settings;
-    widgets::section(ui, "Al iniciar");
+    widgets::section(ui, tr("Al iniciar"));
     card(ui, |ui| {
         for (v, label) in [
             (
                 StartupBehavior::RestoreSession,
-                "Restaurar la sesión anterior",
+                tr("Restaurar la sesión anterior"),
             ),
-            (StartupBehavior::NewTab, "Abrir una pestaña nueva"),
-            (StartupBehavior::Homepage, "Abrir la página de inicio"),
+            (StartupBehavior::NewTab, tr("Abrir una pestaña nueva")),
+            (StartupBehavior::Homepage, tr("Abrir la página de inicio")),
         ] {
             ch |= ui.radio_value(&mut s.startup, v, label).changed();
         }
     });
-    widgets::section(ui, "Páginas");
+    widgets::section(ui, tr("Páginas"));
     card(ui, |ui| {
         ch |= text_row(
             ui,
-            "Página de inicio",
-            "Botón de inicio y arranque con página de inicio",
+            tr("Página de inicio"),
+            tr("Botón de inicio y arranque con página de inicio"),
             &mut s.homepage,
             "https://…",
         );
         sep(ui);
         ch |= text_row(
             ui,
-            "Página de nueva pestaña",
+            tr("Página de nueva pestaña"),
             "ferro://newtab es la página integrada",
             &mut s.new_tab_url,
             "ferro://newtab",
@@ -749,7 +784,7 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
     let mut ch = false;
     let pal = Palette::get(ui.ctx());
     let s = &mut env.profile.settings;
-    widgets::section(ui, "Buscador predeterminado");
+    widgets::section(ui, tr("Buscador predeterminado"));
     card(ui, |ui| {
         for e in s.search_engines() {
             ui.horizontal(|ui| {
@@ -770,16 +805,16 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         ch |= toggle(
             ui,
             &mut s.privacy.search_suggestions,
-            "Sugerencias de búsqueda",
-            "Envía lo que escribes en la barra de direcciones al buscador",
+            tr("Sugerencias de búsqueda"),
+            tr("Envía lo que escribes en la barra de direcciones al buscador"),
         );
     });
 
-    widgets::section(ui, "Buscadores personalizados");
+    widgets::section(ui, tr("Buscadores personalizados"));
     card(ui, |ui| {
         let mut remove = None;
         if s.custom_search_engines.is_empty() {
-            dim(ui, "Aún no has añadido ninguno.");
+            dim(ui, tr("Aún no has añadido ninguno."));
         }
         for (i, e) in s.custom_search_engines.iter().enumerate() {
             ui.horizontal(|ui| {
@@ -787,7 +822,7 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                 ui.label(RichText::new(&e.keyword).monospace().color(pal.accent));
                 ui.label(RichText::new(&e.url).small().color(pal.text_dim));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::icon_button(ui, icon::TRASH, "Eliminar", true).clicked() {
+                    if widgets::icon_button(ui, icon::TRASH, tr("Eliminar"), true).clicked() {
                         remove = Some(i);
                     }
                 });
@@ -802,7 +837,7 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         }
         sep(ui);
         let n = &mut st.new_engine;
-        ui.label(egui::RichText::new("Añadir un buscador").strong());
+        ui.label(egui::RichText::new(tr("Añadir un buscador")).strong());
         ui.add_space(4.0);
         egui::Grid::new("new-engine-form")
             .num_columns(2)
@@ -813,20 +848,20 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                 ui.label("Nombre");
                 ui.add(
                     egui::TextEdit::singleline(&mut n.name)
-                        .hint_text("p. ej. Wikipedia ES")
+                        .hint_text(tr("p. ej. Wikipedia ES"))
                         .margin(egui::Margin::symmetric(8, 5))
                         .desired_width(field_w),
                 );
                 ui.end_row();
-                ui.label("Palabra clave");
+                ui.label(tr("Palabra clave"));
                 ui.add(
                     egui::TextEdit::singleline(&mut n.keyword)
-                        .hint_text("p. ej. wes  →  escribe «wes término»")
+                        .hint_text(tr("p. ej. wes  →  escribe «wes término»"))
                         .margin(egui::Margin::symmetric(8, 5))
                         .desired_width(field_w),
                 );
                 ui.end_row();
-                ui.label("URL de búsqueda");
+                ui.label(tr("URL de búsqueda"));
                 ui.add(
                     egui::TextEdit::singleline(&mut n.url)
                         .hint_text("https://es.wikipedia.org/w/index.php?search={searchTerms}")
@@ -845,7 +880,8 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
             if ui
                 .add_enabled(
                     valid,
-                    egui::Button::new(format!("{}  Añadir buscador", icon::PLUS)).corner_radius(8),
+                    egui::Button::new(format!("{}  {}", icon::PLUS, tr("Añadir buscador")))
+                        .corner_radius(8),
                 )
                 .clicked()
             {
@@ -875,24 +911,24 @@ fn search(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
 
 fn permission_label(k: &PermissionKind) -> String {
     match k {
-        PermissionKind::Geolocation => "Ubicación".into(),
-        PermissionKind::Notifications => "Notificaciones".into(),
-        PermissionKind::Camera => "Cámara".into(),
-        PermissionKind::Microphone => "Micrófono".into(),
-        PermissionKind::Clipboard => "Portapapeles".into(),
+        PermissionKind::Geolocation => tr("Ubicación").into(),
+        PermissionKind::Notifications => tr("Notificaciones").into(),
+        PermissionKind::Camera => tr("Cámara").into(),
+        PermissionKind::Microphone => tr("Micrófono").into(),
+        PermissionKind::Clipboard => tr("Portapapeles").into(),
         PermissionKind::Midi => "MIDI".into(),
-        PermissionKind::Popups => "Ventanas emergentes".into(),
-        PermissionKind::Autoplay => "Reproducción automática".into(),
-        PermissionKind::Downloads => "Descargas múltiples".into(),
+        PermissionKind::Popups => tr("Ventanas emergentes").into(),
+        PermissionKind::Autoplay => tr("Reproducción automática").into(),
+        PermissionKind::Downloads => tr("Descargas múltiples").into(),
         PermissionKind::Other(s) => s.clone(),
     }
 }
 
 fn decision_label(d: Decision) -> &'static str {
     match d {
-        Decision::Allow => "Permitir",
-        Decision::Deny => "Bloquear",
-        Decision::Ask => "Preguntar",
+        Decision::Allow => tr("Permitir"),
+        Decision::Deny => tr("Bloquear"),
+        Decision::Ask => tr("Preguntar"),
     }
 }
 
@@ -900,58 +936,61 @@ fn privacy(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cm
     let mut ch = false;
     let blocked = env.shared.blocked_total;
     let pr = &mut env.profile.settings.privacy;
-    widgets::section(ui, "Protección");
+    widgets::section(ui, tr("Protección"));
     card(ui, |ui| {
         ch |= toggle(
             ui,
             &mut pr.block_trackers,
-            "Bloquear anuncios y rastreadores",
-            &format!("{blocked} solicitudes bloqueadas en esta sesión"),
+            tr("Bloquear anuncios y rastreadores"),
+            &trf(
+                tr("{blocked} solicitudes bloqueadas en esta sesión"),
+                &[("blocked", &blocked)],
+            ),
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut pr.https_only,
-            "Usar siempre HTTPS",
+            tr("Usar siempre HTTPS"),
             "Convierte las direcciones http:// en https://",
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut pr.do_not_track,
-            "Enviar «No rastrear»",
-            "Pide a los sitios que no te sigan",
+            tr("Enviar «No rastrear»"),
+            tr("Pide a los sitios que no te sigan"),
         );
     });
-    widgets::section(ui, "Historial");
+    widgets::section(ui, tr("Historial"));
     card(ui, |ui| {
         ch |= toggle(
             ui,
             &mut pr.remember_history,
-            "Recordar el historial de navegación",
+            tr("Recordar el historial de navegación"),
             "",
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut pr.clear_history_on_exit,
-            "Borrar el historial al salir",
+            tr("Borrar el historial al salir"),
             "",
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut pr.clear_cookies_on_exit,
-            "Borrar cookies y datos de sitios al salir",
+            tr("Borrar cookies y datos de sitios al salir"),
             "",
         );
     });
 
-    widgets::section(ui, "Borrar datos de navegación");
+    widgets::section(ui, tr("Borrar datos de navegación"));
     card(ui, |ui| {
-        ui.checkbox(&mut st.clear_history, "Historial de navegación");
-        ui.checkbox(&mut st.clear_cookies, "Cookies y datos de sitios");
-        ui.checkbox(&mut st.clear_cache, "Imágenes y archivos en caché");
+        ui.checkbox(&mut st.clear_history, tr("Historial de navegación"));
+        ui.checkbox(&mut st.clear_cookies, tr("Cookies y datos de sitios"));
+        ui.checkbox(&mut st.clear_cache, tr("Imágenes y archivos en caché"));
         let any = st.clear_history || st.clear_cookies || st.clear_cache;
         if ui
             .add_enabled(
@@ -971,13 +1010,15 @@ fn privacy(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cm
         }
     });
 
-    widgets::section(ui, "Permisos de sitios");
+    widgets::section(ui, tr("Permisos de sitios"));
     card(ui, |ui| {
         let all = env.profile.permissions.all();
         if all.is_empty() {
             dim(
                 ui,
-                "Ningún sitio tiene permisos guardados. Se te preguntará cuando un sitio los solicite.",
+                tr(
+                    "Ningún sitio tiene permisos guardados. Se te preguntará cuando un sitio los solicite.",
+                ),
             );
             return;
         }
@@ -1006,7 +1047,7 @@ fn privacy(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cm
             env.profile.permissions.set(&o, k, d);
         }
         sep(ui);
-        if widgets::subtle_button(ui, "Restablecer todos los permisos").clicked() {
+        if widgets::subtle_button(ui, tr("Restablecer todos los permisos")).clicked() {
             env.profile.permissions.clear_all();
         }
     });
@@ -1016,14 +1057,14 @@ fn privacy(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cm
 fn downloads(ui: &mut Ui, env: &mut Env) -> bool {
     let mut ch = false;
     let d = &mut env.profile.settings.downloads;
-    widgets::section(ui, "Descargas");
+    widgets::section(ui, tr("Descargas"));
     card(ui, |ui| {
         row(
             ui,
-            "Carpeta de descargas",
+            tr("Carpeta de descargas"),
             &d.directory.display().to_string(),
             |ui| {
-                if widgets::subtle_button(ui, "Cambiar…").clicked()
+                if widgets::subtle_button(ui, tr("Cambiar…")).clicked()
                     && let Some(dir) = rfd::FileDialog::new()
                         .set_directory(&d.directory)
                         .pick_folder()
@@ -1037,14 +1078,14 @@ fn downloads(ui: &mut Ui, env: &mut Env) -> bool {
         ch |= toggle(
             ui,
             &mut d.ask_where_to_save,
-            "Preguntar dónde guardar cada archivo",
+            tr("Preguntar dónde guardar cada archivo"),
             "",
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut d.open_panel_on_start,
-            "Abrir el panel de descargas al empezar una",
+            tr("Abrir el panel de descargas al empezar una"),
             "",
         );
     });
@@ -1055,23 +1096,26 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
     let mut ch = false;
     let pal = Palette::get(ui.ctx());
     let a = &mut env.profile.settings.assistant;
-    widgets::section(ui, "Asistente");
+    widgets::section(ui, tr("Asistente"));
     card(ui, |ui| {
         ch |= toggle(
             ui,
             &mut a.enabled,
-            "Activar el asistente IA",
-            "Panel lateral para chatear sobre la página actual",
+            tr("Activar el asistente IA"),
+            tr("Panel lateral para chatear sobre la página actual"),
         );
         sep(ui);
         let old = a.provider;
-        row(ui, "Proveedor", "", |ui| {
+        row(ui, tr("Proveedor"), "", |ui| {
             segmented(
                 ui,
                 &mut a.provider,
                 &[
                     (AssistantProvider::Anthropic, "Anthropic"),
-                    (AssistantProvider::OpenAiCompatible, "Compatible con OpenAI"),
+                    (
+                        AssistantProvider::OpenAiCompatible,
+                        tr("Compatible con OpenAI"),
+                    ),
                 ],
             );
         });
@@ -1104,7 +1148,7 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
         }
         dim(
             ui,
-            "Compatible con OpenAI: Ollama, LM Studio, OpenRouter, llama.cpp, vLLM…",
+            tr("Compatible con OpenAI: Ollama, LM Studio, OpenRouter, llama.cpp, vLLM…"),
         );
         sep(ui);
         let (suggestions, url_hint): (&[&str], &str) = match a.provider {
@@ -1123,35 +1167,40 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
                 "http://localhost:11434/v1",
             ),
         };
-        row(ui, "Modelo", "Escribe uno o elige una sugerencia", |ui| {
-            ui.horizontal(|ui| {
-                ch |= ui
-                    .add(egui::TextEdit::singleline(&mut a.model).desired_width(190.0))
-                    .changed();
-                ui.menu_button(icon::CARET_DOWN, |ui| {
-                    for s in suggestions {
-                        if ui.button(*s).clicked() {
-                            a.model = s.to_string();
-                            ch = true;
-                            ui.close();
+        row(
+            ui,
+            tr("Modelo"),
+            tr("Escribe uno o elige una sugerencia"),
+            |ui| {
+                ui.horizontal(|ui| {
+                    ch |= ui
+                        .add(egui::TextEdit::singleline(&mut a.model).desired_width(190.0))
+                        .changed();
+                    ui.menu_button(icon::CARET_DOWN, |ui| {
+                        for s in suggestions {
+                            if ui.button(*s).clicked() {
+                                a.model = s.to_string();
+                                ch = true;
+                                ui.close();
+                            }
                         }
-                    }
+                    });
                 });
-            });
-        });
+            },
+        );
         sep(ui);
         ch |= text_row(
             ui,
             "URL base",
-            "Vacío = la del proveedor",
+            tr("Vacío = la del proveedor"),
             &mut a.base_url,
             url_hint,
         );
         sep(ui);
         row(
             ui,
-            "Clave de API",
-            "Se guarda en texto plano en tu perfil; mejor usa una variable de entorno",
+            tr("Clave de API"),
+            tr("Se guarda en texto plano en tu perfil; mejor usa una variable de entorno"),
             |ui| {
                 ch |= ui
                     .add(
@@ -1165,7 +1214,7 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
         sep(ui);
         ch |= text_row(
             ui,
-            "Variable de entorno de la clave",
+            tr("Variable de entorno de la clave"),
             "",
             &mut a.api_key_env,
             "ANTHROPIC_API_KEY",
@@ -1173,8 +1222,12 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
         match a.resolved_api_key() {
             Some(_) => {
                 ui.label(
-                    RichText::new(format!("{}  Clave de API encontrada", icon::CHECK_CIRCLE))
-                        .color(pal.ok),
+                    RichText::new(format!(
+                        "{}  {}",
+                        icon::CHECK_CIRCLE,
+                        tr("Clave de API encontrada")
+                    ))
+                    .color(pal.ok),
                 );
             }
             None => {
@@ -1188,9 +1241,9 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
             }
         }
     });
-    widgets::section(ui, "Comportamiento");
+    widgets::section(ui, tr("Comportamiento"));
     card(ui, |ui| {
-        row(ui, "Máximo de tokens por respuesta", "", |ui| {
+        row(ui, tr("Máximo de tokens por respuesta"), "", |ui| {
             ch |= ui
                 .add(
                     egui::DragValue::new(&mut a.max_tokens)
@@ -1203,17 +1256,17 @@ fn assistant(ui: &mut Ui, env: &mut Env) -> bool {
         ch |= toggle(
             ui,
             &mut a.browser_tools,
-            "Herramientas del navegador",
-            "Permite leer la página, navegar, abrir pestañas…",
+            tr("Herramientas del navegador"),
+            tr("Permite leer la página, navegar, abrir pestañas…"),
         );
         sep(ui);
-        ui.label("Instrucciones del sistema personalizadas");
+        ui.label(tr("Instrucciones del sistema personalizadas"));
         ch |= ui
             .add(
                 egui::TextEdit::multiline(&mut a.system_prompt)
                     .desired_rows(4)
                     .desired_width(f32::INFINITY)
-                    .hint_text("Opcional: tono, idioma, reglas…"),
+                    .hint_text(tr("Opcional: tono, idioma, reglas…")),
             )
             .changed();
     });
@@ -1261,11 +1314,11 @@ fn parse_lines(s: &str, sepch: char) -> BTreeMap<String, String> {
 
 fn import_mcp_json(text: &str) -> Result<Vec<McpServerConfig>, String> {
     let v: serde_json::Value =
-        serde_json::from_str(text).map_err(|e| format!("JSON no válido: {e}"))?;
+        serde_json::from_str(text).map_err(|e| trf(tr("JSON no válido: {e}"), &[("e", &e)]))?;
     let servers = v
         .get("mcpServers")
         .and_then(|s| s.as_object())
-        .ok_or("Falta el objeto «mcpServers»")?;
+        .ok_or(tr("Falta el objeto «mcpServers»"))?;
     let str_map = |v: Option<&serde_json::Value>| -> BTreeMap<String, String> {
         v.and_then(|m| m.as_object())
             .map(|m| {
@@ -1298,7 +1351,10 @@ fn import_mcp_json(text: &str) -> Result<Vec<McpServerConfig>, String> {
                 env: str_map(cfg.get("env")),
             }
         } else {
-            return Err(format!("«{name}» no tiene «command» ni «url»"));
+            return Err(trf(
+                tr("«{name}» no tiene «command» ni «url»"),
+                &[("name", &name)],
+            ));
         };
         out.push(McpServerConfig {
             name: name.clone(),
@@ -1326,50 +1382,57 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
     let mut restart = false;
     {
         let m = &mut env.profile.settings.mcp_server;
-        widgets::section(ui, "Servidor MCP de FerroSurf");
+        widgets::section(ui, tr("Servidor MCP de FerroSurf"));
         card(ui, |ui| {
             dim(
                 ui,
-                "Permite que agentes externos (Claude Desktop, Cursor, Claude Code…) controlen este navegador.",
+                tr(
+                    "Permite que agentes externos (Claude Desktop, Cursor, Claude Code…) controlen este navegador.",
+                ),
             );
-            ch |= toggle(ui, &mut m.enabled, "Activar el servidor MCP", "");
+            ch |= toggle(ui, &mut m.enabled, tr("Activar el servidor MCP"), "");
             sep(ui);
-            row(ui, "Puerto", "0 = elegir uno libre automáticamente", |ui| {
-                ch |= ui
-                    .add(egui::DragValue::new(&mut m.port).range(0..=65535))
-                    .changed();
-            });
+            row(
+                ui,
+                tr("Puerto"),
+                "0 = elegir uno libre automáticamente",
+                |ui| {
+                    ch |= ui
+                        .add(egui::DragValue::new(&mut m.port).range(0..=65535))
+                        .changed();
+                },
+            );
             sep(ui);
             ch |= toggle(
                 ui,
                 &mut m.allow_page_control,
-                "Permitir controlar páginas",
-                "Hacer clic, escribir y ejecutar JavaScript",
+                tr("Permitir controlar páginas"),
+                tr("Hacer clic, escribir y ejecutar JavaScript"),
             );
             sep(ui);
             ch |= toggle(
                 ui,
                 &mut m.allow_data_access,
-                "Permitir acceso a datos",
-                "Leer historial y marcadores",
+                tr("Permitir acceso a datos"),
+                tr("Leer historial y marcadores"),
             );
             sep(ui);
             ch |= toggle(
                 ui,
                 &mut m.confirm_actions,
-                "Confirmar acciones",
-                "Pide confirmación antes de ejecutar herramientas que modifican algo",
+                tr("Confirmar acciones"),
+                tr("Pide confirmación antes de ejecutar herramientas que modifican algo"),
             );
             sep(ui);
-            ui.label("Dirección del servidor");
+            ui.label(tr("Dirección del servidor"));
             if mcp_url.is_empty() {
-                dim(ui, "El servidor no está en marcha.");
+                dim(ui, tr("El servidor no está en marcha."));
             } else {
                 copy_box(ui, &mcp_url);
             }
             if widgets::subtle_button(
                 ui,
-                &format!("{}  Reiniciar servidor", icon::ARROW_CLOCKWISE),
+                &format!("{}  {}", icon::ARROW_CLOCKWISE, tr("Reiniciar servidor")),
             )
             .clicked()
             {
@@ -1378,9 +1441,9 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
         });
     }
 
-    widgets::section(ui, "Configuración para clientes MCP (stdio)");
+    widgets::section(ui, tr("Configuración para clientes MCP (stdio)"));
     card(ui, |ui| {
-        dim(ui, "Pega esto en la configuración de tu cliente MCP.");
+        dim(ui, tr("Pega esto en la configuración de tu cliente MCP."));
         let exe = std::env::current_exe()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| "ferrosurf".into());
@@ -1388,13 +1451,13 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
         copy_box(ui, &serde_json::to_string_pretty(&json).unwrap_or_default());
     });
 
-    widgets::section(ui, "Servidores MCP externos (usados por el asistente)");
+    widgets::section(ui, tr("Servidores MCP externos (usados por el asistente)"));
     card(ui, |ui| {
         let mut remove = None;
         let status = env.shared.mcp_clients.clone();
         let servers = &mut env.profile.settings.mcp_servers;
         if servers.is_empty() {
-            dim(ui, "No hay servidores externos configurados.");
+            dim(ui, tr("No hay servidores externos configurados."));
         }
         for (i, s) in servers.iter_mut().enumerate() {
             ui.horizontal(|ui| {
@@ -1405,9 +1468,9 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
                     }
                     Some(x) => (
                         pal.danger,
-                        x.error.clone().unwrap_or_else(|| "Desconectado".into()),
+                        x.error.clone().unwrap_or_else(|| tr("Desconectado").into()),
                     ),
-                    None => (pal.text_dim, "Sin conectar".to_string()),
+                    None => (pal.text_dim, tr("Sin conectar").to_string()),
                 };
                 let (r, resp) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                 ui.painter().circle_filled(r.center(), 5.0, color);
@@ -1433,7 +1496,7 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
                                 .color(pal.ok),
                         ),
                         Some(x) => ui.label(
-                            RichText::new(x.error.clone().unwrap_or_else(|| "Error".into()))
+                            RichText::new(x.error.clone().unwrap_or_else(|| tr("Error").into()))
                                 .small()
                                 .color(pal.danger),
                         ),
@@ -1441,7 +1504,7 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
                     };
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::icon_button(ui, icon::TRASH, "Eliminar", true).clicked() {
+                    if widgets::icon_button(ui, icon::TRASH, tr("Eliminar"), true).clicked() {
                         remove = Some(i);
                     }
                     if switch(ui, &mut s.enabled) {
@@ -1462,13 +1525,13 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
         }
     });
 
-    widgets::section(ui, "Añadir servidor");
+    widgets::section(ui, tr("Añadir servidor"));
     card(ui, |ui| {
         let f = &mut st.mcp_form;
         segmented(
             ui,
             &mut f.http,
-            &[(false, "Local (stdio)"), (true, "Remoto (HTTP)")],
+            &[(false, tr("Local (stdio)")), (true, tr("Remoto (HTTP)"))],
         );
         ui.add(
             egui::TextEdit::singleline(&mut f.name)
@@ -1483,14 +1546,14 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
             );
             ui.add(
                 egui::TextEdit::multiline(&mut f.headers)
-                    .hint_text("Cabeceras, una por línea: Authorization: Bearer …")
+                    .hint_text(tr("Cabeceras, una por línea: Authorization: Bearer …"))
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
             );
         } else {
             ui.add(
                 egui::TextEdit::singleline(&mut f.command)
-                    .hint_text("Comando (npx, uvx, /ruta/al/binario)")
+                    .hint_text(tr("Comando (npx, uvx, /ruta/al/binario)"))
                     .desired_width(f32::INFINITY),
             );
             ui.add(
@@ -1502,7 +1565,7 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
             );
             ui.add(
                 egui::TextEdit::multiline(&mut f.env)
-                    .hint_text("Variables de entorno, una por línea: CLAVE=valor")
+                    .hint_text(tr("Variables de entorno, una por línea: CLAVE=valor"))
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
             );
@@ -1516,7 +1579,8 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
         if ui
             .add_enabled(
                 valid,
-                egui::Button::new(format!("{}  Añadir servidor", icon::PLUS)).corner_radius(8),
+                egui::Button::new(format!("{}  {}", icon::PLUS, tr("Añadir servidor")))
+                    .corner_radius(8),
             )
             .clicked()
         {
@@ -1546,7 +1610,7 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
         }
     });
 
-    widgets::section(ui, "Importar desde JSON");
+    widgets::section(ui, tr("Importar desde JSON"));
     card(ui, |ui| {
         dim(
             ui,
@@ -1561,7 +1625,7 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
         if ui
             .add_enabled(
                 !st.mcp_import.trim().is_empty(),
-                egui::Button::new("Importar").corner_radius(8),
+                egui::Button::new(tr("Importar")).corner_radius(8),
             )
             .clicked()
         {
@@ -1573,7 +1637,7 @@ fn mcp(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>) 
                     }
                     st.mcp_import.clear();
                     env.shared
-                        .toast(&format!("{n} servidor(es) MCP importados"));
+                        .toast(&trf(tr("{n} servidor(es) MCP importados"), &[("n", &n)]));
                     ch = true;
                     reconnect = true;
                 }
@@ -1601,7 +1665,7 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
     let mut toggle_ext: Option<(String, bool)> = None;
     let mut remove_ext: Option<String> = None;
 
-    widgets::section(ui, "Instaladas");
+    widgets::section(ui, tr("Instaladas"));
     ui.horizontal(|ui| {
         if widgets::subtle_button(
             ui,
@@ -1612,19 +1676,21 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
         {
             match env.profile.extensions.install_unpacked(&dir) {
                 Ok(_) => {
-                    env.shared.toast("Extensión cargada");
+                    env.shared.toast(tr("Extensión cargada"));
                     changed = true;
                 }
-                Err(e) => env.shared.toast(&format!("No se pudo cargar: {e}")),
+                Err(e) => env
+                    .shared
+                    .toast(&trf(tr("No se pudo cargar: {e}"), &[("e", &e)])),
             }
         }
         if widgets::subtle_button(
             ui,
-            &format!("{}  Instalar desde archivo…", icon::UPLOAD_SIMPLE),
+            &format!("{}  {}", icon::UPLOAD_SIMPLE, tr("Instalar desde archivo…")),
         )
         .clicked()
             && let Some(file) = rfd::FileDialog::new()
-                .add_filter("Extensión", &["zip", "xpi", "crx"])
+                .add_filter(tr("Extensión"), &["zip", "xpi", "crx"])
                 .pick_file()
         {
             // Installed by the app (shared path with store installs, panic-safe).
@@ -1633,10 +1699,12 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
         if widgets::subtle_button(ui, &format!("{}  Recargar", icon::ARROW_CLOCKWISE)).clicked() {
             match env.profile.extensions.reload() {
                 Ok(()) => {
-                    env.shared.toast("Extensiones recargadas");
+                    env.shared.toast(tr("Extensiones recargadas"));
                     changed = true;
                 }
-                Err(e) => env.shared.toast(&format!("Error al recargar: {e}")),
+                Err(e) => env
+                    .shared
+                    .toast(&trf(tr("Error al recargar: {e}"), &[("e", &e)])),
             }
         }
     });
@@ -1644,7 +1712,7 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
     let list = env.profile.extensions.list().to_vec();
     card(ui, |ui| {
         if list.is_empty() {
-            dim(ui, "No hay extensiones instaladas.");
+            dim(ui, tr("No hay extensiones instaladas."));
         }
         for (i, ext) in list.iter().enumerate() {
             if i > 0 {
@@ -1703,14 +1771,14 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if st.confirm_remove_ext.as_deref() == Some(ext.id.as_str()) {
-                        if widgets::accent_button(ui, "Eliminar").clicked() {
+                        if widgets::accent_button(ui, tr("Eliminar")).clicked() {
                             remove_ext = Some(ext.id.clone());
                         }
-                        if widgets::subtle_button(ui, "Cancelar").clicked() {
+                        if widgets::subtle_button(ui, tr("Cancelar")).clicked() {
                             st.confirm_remove_ext = None;
                         }
                     } else {
-                        if widgets::icon_button(ui, icon::TRASH, "Quitar", true).clicked() {
+                        if widgets::icon_button(ui, icon::TRASH, tr("Quitar"), true).clicked() {
                             st.confirm_remove_ext = Some(ext.id.clone());
                         }
                         let mut on = ext.enabled;
@@ -1726,7 +1794,7 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
     if let Some((id, on)) = toggle_ext {
         match env.profile.extensions.set_enabled(&id, on) {
             Ok(()) => changed = true,
-            Err(e) => env.shared.toast(&format!("Error: {e}")),
+            Err(e) => env.shared.toast(&trf(tr("Error: {e}"), &[("e", &e)])),
         }
     }
     if let Some(id) = remove_ext {
@@ -1734,10 +1802,12 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
         st.ext_icons.remove(&id);
         match env.profile.extensions.uninstall(&id) {
             Ok(()) => {
-                env.shared.toast("Extensión eliminada");
+                env.shared.toast(tr("Extensión eliminada"));
                 changed = true;
             }
-            Err(e) => env.shared.toast(&format!("No se pudo eliminar: {e}")),
+            Err(e) => env
+                .shared
+                .toast(&trf(tr("No se pudo eliminar: {e}"), &[("e", &e)])),
         }
     }
     if changed {
@@ -1746,15 +1816,15 @@ fn extensions(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec
         cmds.push(Cmd::App(AppCmd::ExtensionsChanged));
     }
 
-    widgets::section(ui, "Compatibilidad");
+    widgets::section(ui, tr("Compatibilidad"));
     card(ui, |ui| {
-        ui.label("FerroSurf ejecuta extensiones WebExtension (Chrome / Firefox) con un subconjunto de funciones:");
+        ui.label(tr("FerroSurf ejecuta extensiones WebExtension (Chrome / Firefox) con un subconjunto de funciones:"));
         for line in [
-            "Content scripts (JS y CSS) con sus patrones de coincidencia",
+            tr("Content scripts (JS y CSS) con sus patrones de coincidencia"),
             "chrome.storage.local",
-            "Reglas declarativeNetRequest (bloqueo y redirección)",
-            "Página de nueva pestaña personalizada (chrome_url_overrides)",
-            "Servidores MCP declarados en «ferrosurf.mcp_servers» del manifiesto",
+            tr("Reglas declarativeNetRequest (bloqueo y redirección)"),
+            tr("Página de nueva pestaña personalizada (chrome_url_overrides)"),
+            tr("Servidores MCP declarados en «ferrosurf.mcp_servers» del manifiesto"),
         ] {
             ui.label(RichText::new(format!("{}  {line}", icon::CHECK)).color(pal.text_dim));
         }
@@ -1773,7 +1843,7 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
     let mut do_delete: Option<String> = None;
     let mut do_default: Option<String> = None;
 
-    widgets::section(ui, "Tus perfiles");
+    widgets::section(ui, tr("Tus perfiles"));
     card(ui, |ui| {
         for (i, p) in list.iter().enumerate() {
             if i > 0 {
@@ -1788,45 +1858,51 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
                         ui.label(RichText::new(&p.name).strong());
                         if p.id == current {
                             ui.label(
-                                RichText::new("En uso")
+                                RichText::new(tr("En uso"))
                                     .small()
                                     .color(pal.on_accent())
                                     .background_color(pal.accent),
                             );
                         }
                         if p.id == default_id {
-                            ui.label(RichText::new("Predeterminado").small().color(pal.text_dim));
+                            ui.label(
+                                RichText::new(tr("Predeterminado"))
+                                    .small()
+                                    .color(pal.text_dim),
+                            );
                         }
                     });
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if st.confirm_delete_profile.as_deref() == Some(p.id.as_str()) {
-                        if widgets::accent_button(ui, "Eliminar").clicked() {
+                        if widgets::accent_button(ui, tr("Eliminar")).clicked() {
                             do_delete = Some(p.id.clone());
                         }
-                        if widgets::subtle_button(ui, "Cancelar").clicked() {
+                        if widgets::subtle_button(ui, tr("Cancelar")).clicked() {
                             st.confirm_delete_profile = None;
                         }
-                        ui.label("¿Eliminar con todos sus datos?");
+                        ui.label(tr("¿Eliminar con todos sus datos?"));
                         return;
                     }
                     if p.id != current
-                        && widgets::icon_button(ui, icon::TRASH, "Eliminar perfil", true).clicked()
+                        && widgets::icon_button(ui, icon::TRASH, tr("Eliminar perfil"), true)
+                            .clicked()
                     {
                         st.confirm_delete_profile = Some(p.id.clone());
                     }
-                    if widgets::icon_button(ui, icon::PENCIL_SIMPLE, "Editar", true).clicked() {
+                    if widgets::icon_button(ui, icon::PENCIL_SIMPLE, tr("Editar"), true).clicked() {
                         st.editing_profile = if editing {
                             None
                         } else {
                             Some((p.id.clone(), p.name.clone(), p.color.clone()))
                         };
                     }
-                    if p.id != default_id && widgets::subtle_button(ui, "Predeterminado").clicked()
+                    if p.id != default_id
+                        && widgets::subtle_button(ui, tr("Predeterminado")).clicked()
                     {
                         do_default = Some(p.id.clone());
                     }
-                    if p.id != current && widgets::subtle_button(ui, "Abrir").clicked() {
+                    if p.id != current && widgets::subtle_button(ui, tr("Abrir")).clicked() {
                         cmds.push(Cmd::App(AppCmd::OpenProfile(p.id.clone())));
                     }
                 });
@@ -1841,7 +1917,7 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
                         }
                     }
                 });
-                if widgets::accent_button(ui, "Guardar").clicked() && !name.trim().is_empty() {
+                if widgets::accent_button(ui, tr("Guardar")).clicked() && !name.trim().is_empty() {
                     let mut np = p.clone();
                     np.name = name.trim().to_string();
                     np.color = col.clone();
@@ -1851,11 +1927,11 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
         }
     });
 
-    widgets::section(ui, "Crear perfil");
+    widgets::section(ui, tr("Crear perfil"));
     card(ui, |ui| {
         ui.add(
             egui::TextEdit::singleline(&mut st.new_profile_name)
-                .hint_text("Nombre del perfil")
+                .hint_text(tr("Nombre del perfil"))
                 .desired_width(f32::INFINITY),
         );
         ui.horizontal(|ui| {
@@ -1871,7 +1947,8 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
             if ui
                 .add_enabled(
                     !st.new_profile_name.trim().is_empty(),
-                    egui::Button::new(format!("{}  Crear perfil", icon::PLUS)).corner_radius(8),
+                    egui::Button::new(format!("{}  {}", icon::PLUS, tr("Crear perfil")))
+                        .corner_radius(8),
                 )
                 .clicked()
             {
@@ -1887,12 +1964,14 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
                         st.new_profile_name.clear();
                         st.created_profile = Some(p.id);
                     }
-                    Err(e) => error = Some(format!("No se pudo crear el perfil: {e}")),
+                    Err(e) => {
+                        error = Some(trf(tr("No se pudo crear el perfil: {e}"), &[("e", &e)]))
+                    }
                 }
             }
             if let Some(id) = st.created_profile.clone() {
-                ui.label(RichText::new("Perfil creado").color(pal.ok));
-                if widgets::subtle_button(ui, "Abrir").clicked() {
+                ui.label(RichText::new(tr("Perfil creado")).color(pal.ok));
+                if widgets::subtle_button(ui, tr("Abrir")).clicked() {
                     cmds.push(Cmd::App(AppCmd::OpenProfile(id)));
                     st.created_profile = None;
                 }
@@ -1900,20 +1979,20 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
         });
     });
 
-    widgets::section(ui, "Opciones");
+    widgets::section(ui, tr("Opciones"));
     card(ui, |ui| {
-        if toggle(ui, &mut ask, "Preguntar qué perfil usar al iniciar", "")
+        if toggle(ui, &mut ask, tr("Preguntar qué perfil usar al iniciar"), "")
             && let Err(e) = env.profile.profiles.borrow_mut().set_ask_on_startup(ask)
         {
-            error = Some(format!("Error: {e}"));
+            error = Some(trf(tr("Error: {e}"), &[("e", &e)]));
         }
         sep(ui);
         row(
             ui,
-            "Navegación como invitado",
-            "No guarda nada al cerrar la ventana",
+            tr("Navegación como invitado"),
+            tr("No guarda nada al cerrar la ventana"),
             |ui| {
-                if widgets::subtle_button(ui, "Abrir ventana de invitado").clicked() {
+                if widgets::subtle_button(ui, tr("Abrir ventana de invitado")).clicked() {
                     cmds.push(Cmd::App(AppCmd::NewGuestWindow));
                 }
             },
@@ -1930,20 +2009,20 @@ fn profiles(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<C
                 }
                 st.editing_profile = None;
             }
-            Err(e) => error = Some(format!("Error: {e}")),
+            Err(e) => error = Some(trf(tr("Error: {e}"), &[("e", &e)])),
         }
     }
     if let Some(id) = do_delete {
         st.confirm_delete_profile = None;
         let res = env.profile.profiles.borrow_mut().delete(&id);
         if let Err(e) = res {
-            error = Some(format!("No se pudo eliminar: {e}"));
+            error = Some(trf(tr("No se pudo eliminar: {e}"), &[("e", &e)]));
         }
     }
     if let Some(id) = do_default {
         let res = env.profile.profiles.borrow_mut().set_default(&id);
         if let Err(e) = res {
-            error = Some(format!("Error: {e}"));
+            error = Some(trf(tr("Error: {e}"), &[("e", &e)]));
         }
     }
     if let Some(e) = error {
@@ -2022,11 +2101,11 @@ fn shortcuts(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         }
     }
 
-    widgets::section(ui, "Atajos");
+    widgets::section(ui, tr("Atajos"));
     card(ui, |ui| {
         dim(
             ui,
-            "Pulsa «Cambiar» y luego la combinación deseada. Escape cancela.",
+            tr("Pulsa «Cambiar» y luego la combinación deseada. Escape cancela."),
         );
         let mut reset: Option<String> = None;
         let mut start: Option<String> = None;
@@ -2037,7 +2116,7 @@ fn shortcuts(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                 ui.label(action.label());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if customized
-                        && widgets::icon_button(ui, icon::ARROW_CLOCKWISE, "Restablecer", true)
+                        && widgets::icon_button(ui, icon::ARROW_CLOCKWISE, tr("Restablecer"), true)
                             .clicked()
                     {
                         reset = Some(id.clone());
@@ -2046,9 +2125,9 @@ fn shortcuts(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                     if widgets::subtle_button(
                         ui,
                         if capturing {
-                            "Pulsa una tecla…"
+                            tr("Pulsa una tecla…")
                         } else {
-                            "Cambiar"
+                            tr("Cambiar")
                         },
                     )
                     .clicked()
@@ -2092,10 +2171,10 @@ fn import_page(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         .clone();
     let mut rescan = false;
 
-    widgets::section(ui, "Desde otros navegadores");
+    widgets::section(ui, tr("Desde otros navegadores"));
     card(ui, |ui| {
         if browsers.is_empty() {
-            dim(ui, "No se ha encontrado ningún navegador compatible.");
+            dim(ui, tr("No se ha encontrado ningún navegador compatible."));
         }
         for (i, b) in browsers.iter().enumerate() {
             if i > 0 {
@@ -2111,39 +2190,48 @@ fn import_page(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                     );
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::subtle_button(ui, "Importar historial").clicked() {
+                    if widgets::subtle_button(ui, tr("Importar historial")).clicked() {
                         match import::import_history(b, &env.profile.history, 5000) {
-                            Ok(n) => env
-                                .shared
-                                .toast(&format!("{n} entradas de historial importadas")),
-                            Err(e) => env
-                                .shared
-                                .toast(&format!("No se pudo importar el historial: {e}")),
+                            Ok(n) => env.shared.toast(&trf(
+                                tr("{n} entradas de historial importadas"),
+                                &[("n", &n)],
+                            )),
+                            Err(e) => env.shared.toast(&trf(
+                                tr("No se pudo importar el historial: {e}"),
+                                &[("e", &e)],
+                            )),
                         }
                     }
-                    if widgets::subtle_button(ui, "Importar marcadores").clicked() {
+                    if widgets::subtle_button(ui, tr("Importar marcadores")).clicked() {
                         match import::read_bookmarks(b) {
                             Ok(entries) => match env
                                 .profile
                                 .bookmarks
                                 .import_entries(&format!("Importado de {}", b.name), &entries)
                             {
-                                Ok(n) => env.shared.toast(&format!("{n} marcadores importados")),
-                                Err(e) => env
+                                Ok(n) => env
                                     .shared
-                                    .toast(&format!("No se pudieron guardar los marcadores: {e}")),
+                                    .toast(&trf(tr("{n} marcadores importados"), &[("n", &n)])),
+                                Err(e) => env.shared.toast(&trf(
+                                    tr("No se pudieron guardar los marcadores: {e}"),
+                                    &[("e", &e)],
+                                )),
                             },
-                            Err(e) => env
-                                .shared
-                                .toast(&format!("No se pudieron leer los marcadores: {e}")),
+                            Err(e) => env.shared.toast(&trf(
+                                tr("No se pudieron leer los marcadores: {e}"),
+                                &[("e", &e)],
+                            )),
                         }
                     }
                 });
             });
         }
         sep(ui);
-        if widgets::subtle_button(ui, &format!("{}  Volver a buscar", icon::ARROW_CLOCKWISE))
-            .clicked()
+        if widgets::subtle_button(
+            ui,
+            &format!("{}  {}", icon::ARROW_CLOCKWISE, tr("Volver a buscar")),
+        )
+        .clicked()
         {
             rescan = true;
         }
@@ -2152,31 +2240,35 @@ fn import_page(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
         st.browsers = None;
     }
 
-    widgets::section(ui, "Archivos de marcadores");
+    widgets::section(ui, tr("Archivos de marcadores"));
     card(ui, |ui| {
         ui.horizontal(|ui| {
             if widgets::subtle_button(
                 ui,
-                &format!("{}  Importar archivo HTML…", icon::UPLOAD_SIMPLE),
+                &format!("{}  {}", icon::UPLOAD_SIMPLE, tr("Importar archivo HTML…")),
             )
             .clicked()
                 && let Some(path) = rfd::FileDialog::new()
-                    .add_filter("Marcadores HTML", &["html", "htm"])
+                    .add_filter(tr("Marcadores HTML"), &["html", "htm"])
                     .pick_file()
             {
                 match std::fs::read_to_string(&path) {
-                    Ok(text) => match env.profile.bookmarks.import_html(&text, "Importado") {
-                        Ok(n) => env.shared.toast(&format!("{n} marcadores importados")),
-                        Err(e) => env.shared.toast(&format!("Archivo no válido: {e}")),
+                    Ok(text) => match env.profile.bookmarks.import_html(&text, tr("Importado")) {
+                        Ok(n) => env
+                            .shared
+                            .toast(&trf(tr("{n} marcadores importados"), &[("n", &n)])),
+                        Err(e) => env
+                            .shared
+                            .toast(&trf(tr("Archivo no válido: {e}"), &[("e", &e)])),
                     },
                     Err(e) => env
                         .shared
-                        .toast(&format!("No se pudo leer el archivo: {e}")),
+                        .toast(&trf(tr("No se pudo leer el archivo: {e}"), &[("e", &e)])),
                 }
             }
             if widgets::subtle_button(
                 ui,
-                &format!("{}  Exportar marcadores…", icon::DOWNLOAD_SIMPLE),
+                &format!("{}  {}", icon::DOWNLOAD_SIMPLE, tr("Exportar marcadores…")),
             )
             .clicked()
                 && let Some(path) = rfd::FileDialog::new()
@@ -2184,8 +2276,10 @@ fn import_page(ui: &mut Ui, st: &mut SettingsState, env: &mut Env) -> bool {
                     .save_file()
             {
                 match std::fs::write(&path, env.profile.bookmarks.export_html()) {
-                    Ok(()) => env.shared.toast("Marcadores exportados"),
-                    Err(e) => env.shared.toast(&format!("No se pudo exportar: {e}")),
+                    Ok(()) => env.shared.toast(tr("Marcadores exportados")),
+                    Err(e) => env
+                        .shared
+                        .toast(&trf(tr("No se pudo exportar: {e}"), &[("e", &e)])),
                 }
             }
         });
@@ -2197,12 +2291,12 @@ fn advanced(ui: &mut Ui, env: &mut Env) -> bool {
     let mut ch = false;
     let root = env.profile.paths.root.display().to_string();
     let s = &mut env.profile.settings;
-    widgets::section(ui, "Motor");
+    widgets::section(ui, tr("Motor"));
     card(ui, |ui| {
         ch |= text_row(
             ui,
-            "User agent personalizado",
-            "Vacío = el predeterminado de Servo",
+            tr("User agent personalizado"),
+            tr("Vacío = el predeterminado de Servo"),
             &mut s.user_agent,
             "Mozilla/5.0 …",
         );
@@ -2210,31 +2304,38 @@ fn advanced(ui: &mut Ui, env: &mut Env) -> bool {
         ch |= toggle(
             ui,
             &mut s.experimental_web_features,
-            "Funciones web experimentales de Servo",
-            "IntersectionObserver (scroll infinito, rejillas como DuckDuckGo Imágenes). Requiere reiniciar FerroSurf",
+            tr("Funciones web experimentales de Servo"),
+            tr(
+                "IntersectionObserver (scroll infinito, rejillas como DuckDuckGo Imágenes). Requiere reiniciar FerroSurf",
+            ),
         );
         sep(ui);
         ch |= toggle(
             ui,
             &mut s.enable_devtools,
-            "Activar herramientas de desarrollo",
-            "Requiere reiniciar FerroSurf",
+            tr("Activar herramientas de desarrollo"),
+            tr("Requiere reiniciar FerroSurf"),
         );
         if s.enable_devtools {
             sep(ui);
-            row(ui, "Puerto de depuración", "Requiere reiniciar", |ui| {
-                ch |= ui
-                    .add(egui::DragValue::new(&mut s.devtools_port).range(1024..=65535))
-                    .changed();
-            });
+            row(
+                ui,
+                tr("Puerto de depuración"),
+                tr("Requiere reiniciar"),
+                |ui| {
+                    ch |= ui
+                        .add(egui::DragValue::new(&mut s.devtools_port).range(1024..=65535))
+                        .changed();
+                },
+            );
         }
     });
-    widgets::section(ui, "Pestañas");
+    widgets::section(ui, tr("Pestañas"));
     card(ui, |ui| {
         row(
             ui,
-            "Suspender pestañas en segundo plano",
-            "Minutos de inactividad; 0 = nunca",
+            tr("Suspender pestañas en segundo plano"),
+            tr("Minutos de inactividad; 0 = nunca"),
             |ui| {
                 ch |= ui
                     .add(
@@ -2249,16 +2350,16 @@ fn advanced(ui: &mut Ui, env: &mut Env) -> bool {
         ch |= toggle(
             ui,
             &mut s.confirm_close_many_tabs,
-            "Confirmar al cerrar varias pestañas",
+            tr("Confirmar al cerrar varias pestañas"),
             "",
         );
     });
-    widgets::section(ui, "Datos");
+    widgets::section(ui, tr("Datos"));
     card(ui, |ui| {
-        row(ui, "Carpeta del perfil", &root, |ui| {
+        row(ui, tr("Carpeta del perfil"), &root, |ui| {
             if widgets::subtle_button(
                 ui,
-                &format!("{}  Abrir carpeta del perfil", icon::FOLDER_OPEN),
+                &format!("{}  {}", icon::FOLDER_OPEN, tr("Abrir carpeta del perfil")),
             )
             .clicked()
             {
@@ -2273,7 +2374,7 @@ fn advanced(ui: &mut Ui, env: &mut Env) -> bool {
 fn ago(then: u64, now: u64) -> String {
     let s = now.saturating_sub(then);
     match s {
-        0..60 => "hace un momento".to_string(),
+        0..60 => tr("hace un momento").to_string(),
         60..3600 => format!("hace {} min", s / 60),
         3600..86400 => format!("hace {} h", s / 3600),
         _ => format!("hace {} días", s / 86400),
@@ -2298,17 +2399,17 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
         )
     };
 
-    widgets::section(ui, "Esta copia");
+    widgets::section(ui, tr("Esta copia"));
     card(ui, |ui| {
-        row(ui, "Versión actual", "", |ui| {
+        row(ui, tr("Versión actual"), "", |ui| {
             ui.label(RichText::new(format!("FerroSurf {current}")).strong());
         });
         sep(ui);
         let label = match &method {
             Some(m) => m.label(),
-            None => "Detectando…".to_string(),
+            None => tr("Detectando…").to_string(),
         };
-        row(ui, "Instalado con", "", |ui| {
+        row(ui, tr("Instalado con"), "", |ui| {
             ui.label(label);
         });
         if let Some(m) = &method {
@@ -2316,7 +2417,7 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
         }
     });
 
-    widgets::section(ui, "Buscar");
+    widgets::section(ui, tr("Buscar"));
     card(ui, |ui| {
         ui.horizontal(|ui| {
             let busy = phase.busy();
@@ -2338,15 +2439,21 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
             } else {
                 match &status {
                     CheckStatus::Never => (String::new(), pal.text_dim),
-                    CheckStatus::UpToDate => ("FerroSurf está actualizado.".to_string(), pal.ok),
-                    CheckStatus::Available(v) => {
-                        (format!("FerroSurf {v} está disponible."), pal.accent)
+                    CheckStatus::UpToDate => {
+                        (tr("FerroSurf está actualizado.").to_string(), pal.ok)
                     }
+                    CheckStatus::Available(v) => (
+                        trf(tr("FerroSurf {v} está disponible."), &[("v", &v)]),
+                        pal.accent,
+                    ),
                     CheckStatus::Off => (
-                        "Las comprobaciones están desactivadas en este modo.".to_string(),
+                        tr("Las comprobaciones están desactivadas en este modo.").to_string(),
                         pal.text_dim,
                     ),
-                    CheckStatus::Error(e) => (format!("No se pudo comprobar: {e}"), pal.danger),
+                    CheckStatus::Error(e) => (
+                        trf(tr("No se pudo comprobar: {e}"), &[("e", &e)]),
+                        pal.danger,
+                    ),
                 }
             };
             ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
@@ -2363,7 +2470,7 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
     });
 
     if let Some((version, notes)) = &available {
-        widgets::section(ui, "Nueva versión");
+        widgets::section(ui, tr("Nueva versión"));
         card(ui, |ui| {
             ui.label(
                 RichText::new(format!("FerroSurf {version}"))
@@ -2379,21 +2486,24 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
                         ui.spinner();
                     }
                     if matches!(ph, Phase::Downloading { .. })
-                        && widgets::subtle_button(ui, "Cancelar").clicked()
+                        && widgets::subtle_button(ui, tr("Cancelar")).clicked()
                     {
                         env.shared.updater.cancel();
                     }
                 }
                 (Phase::Ready { version }, _) => {
-                    ui.label(format!("FerroSurf {version} está instalado."));
-                    if widgets::accent_button(ui, "Reiniciar para aplicar").clicked() {
+                    ui.label(trf(
+                        tr("FerroSurf {version} está instalado."),
+                        &[("version", &version)],
+                    ));
+                    if widgets::accent_button(ui, tr("Reiniciar para aplicar")).clicked() {
                         cmds.push(Cmd::App(AppCmd::RestartToUpdate));
                     }
                 }
                 (_, Some(m)) if m.can_self_update() => {
                     if !allowed {
                         ui.label(
-                            RichText::new("La instalación está desactivada en este modo.")
+                            RichText::new(tr("La instalación está desactivada en este modo."))
                                 .color(pal.text_dim),
                         );
                     } else if widgets::accent_button(
@@ -2406,7 +2516,7 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
                     }
                 }
                 (_, Some(InstallMethod::Cargo)) => {
-                    ui.label("Actualiza con:");
+                    ui.label(tr("Actualiza con:"));
                 }
                 _ => {
                     if widgets::accent_button(
@@ -2424,7 +2534,7 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
             }
             if !notes.is_empty() {
                 sep(ui);
-                ui.label(RichText::new("Novedades").strong());
+                ui.label(RichText::new(tr("Novedades")).strong());
                 egui::ScrollArea::vertical()
                     .id_salt("update-notes")
                     .max_height(220.0)
@@ -2436,33 +2546,44 @@ fn updates(ui: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> bool {
     }
     if let Phase::Failed(e) = &phase {
         card(ui, |ui| {
-            ui.label(RichText::new(format!("La actualización falló: {e}")).color(pal.danger));
-            dim(ui, "La instalación actual no se ha modificado.");
+            ui.label(
+                RichText::new(trf(tr("La actualización falló: {e}"), &[("e", &e)]))
+                    .color(pal.danger),
+            );
+            dim(ui, tr("La instalación actual no se ha modificado."));
         });
     }
     if widgets::subtle_button(
         ui,
-        &format!("{}  Página de la versión en GitHub", icon::ARROW_SQUARE_OUT),
+        &format!(
+            "{}  {}",
+            icon::ARROW_SQUARE_OUT,
+            tr("Página de la versión en GitHub")
+        ),
     )
     .clicked()
     {
         super::updates::open_page(cmds, &page);
     }
 
-    widgets::section(ui, "Automático");
+    widgets::section(ui, tr("Automático"));
     card(ui, |ui| {
         if toggle(
             ui,
             &mut auto,
-            "Buscar actualizaciones automáticamente",
-            "Consulta GitHub poco después de iniciar y luego cada 6 horas. La búsqueda manual siempre funciona.",
+            tr("Buscar actualizaciones automáticamente"),
+            tr(
+                "Consulta GitHub poco después de iniciar y luego cada 6 horas. La búsqueda manual siempre funciona.",
+            ),
         ) {
             env.shared.updater.set_auto(auto);
         }
         if !allowed {
             dim(
                 ui,
-                "Las comprobaciones están desactivadas en compilaciones de desarrollo y en modo captura (FERRO_UPDATE_FORCE=1 las activa en desarrollo).",
+                tr(
+                    "Las comprobaciones están desactivadas en compilaciones de desarrollo y en modo captura (FERRO_UPDATE_FORCE=1 las activa en desarrollo).",
+                ),
             );
         }
         sep(ui);
@@ -2499,7 +2620,7 @@ fn about(ui: &mut Ui, st: &mut SettingsState, env: &mut Env, cmds: &mut Vec<Cmd>
                     .size(22.0)
                     .strong(),
             );
-            ui.label(RichText::new("Motor: Servo 0.8").color(pal.text_dim));
+            ui.label(RichText::new(tr("Motor: Servo 0.8")).color(pal.text_dim));
             let available = env.shared.updater.state().available().map(|r| r.version);
             if let Some(v) = available {
                 ui.label(

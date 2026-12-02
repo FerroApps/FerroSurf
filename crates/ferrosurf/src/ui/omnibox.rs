@@ -1,5 +1,6 @@
 //! Address bar with live suggestions (history, bookmarks, open tabs, search engine).
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -124,10 +125,10 @@ pub fn omnibox(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec
     // Security indicator.
     let (glyph, color, tip) = match secure {
         Some(true) if url_string.starts_with("ferro:") => {
-            (icon::FLAME, pal.accent, "Página de FerroSurf")
+            (icon::FLAME, pal.accent, tr("Página de FerroSurf"))
         }
-        Some(true) => (icon::LOCK_SIMPLE, pal.text_dim, "Conexión segura"),
-        Some(false) => (icon::WARNING_CIRCLE, pal.danger, "Conexión no segura"),
+        Some(true) => (icon::LOCK_SIMPLE, pal.text_dim, tr("Conexión segura")),
+        Some(false) => (icon::WARNING_CIRCLE, pal.danger, tr("Conexión no segura")),
         None => (icon::MAGNIFYING_GLASS, pal.text_dim, ""),
     };
     let glyph = if focused {
@@ -340,7 +341,7 @@ pub fn omnibox(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec
             .frame(false),
         );
         if star_resp
-            .on_hover_text("Añadir esta página a marcadores (Ctrl+D)")
+            .on_hover_text(tr("Añadir esta página a marcadores (Ctrl+D)"))
             .clicked()
         {
             cmds.push(Cmd::Action(Action::BookmarkPage));
@@ -351,7 +352,7 @@ pub fn omnibox(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec
                     .corner_radius(10)
                     .fill(pal.tab_hover),
             );
-            if z.on_hover_text("Restablecer zoom").clicked() {
+            if z.on_hover_text(tr("Restablecer zoom")).clicked() {
                 cmds.push(Cmd::Action(Action::ZoomReset));
             }
         }
@@ -436,7 +437,13 @@ fn update_suggestions(w: &mut BrowserWindow, env: &mut Env) {
                     .find(|e| &e.id == engine_id)
                     .map(|e| e.name.clone())
                     .unwrap_or_default();
-                (format!("{terms} — buscar con {name}"), q.clone())
+                (
+                    trf(
+                        tr("{terms} — buscar con {name}"),
+                        &[("terms", &terms), ("name", &name)],
+                    ),
+                    q.clone(),
+                )
             }
         };
         out.push(Suggestion {
@@ -449,13 +456,13 @@ fn update_suggestions(w: &mut BrowserWindow, env: &mut Env) {
     // Commands starting with ">".
     if let Some(c) = q.strip_prefix('>') {
         for (id, label) in [
-            ("cmd:settings", "Ajustes"),
-            ("cmd:history", "Historial"),
-            ("cmd:bookmarks", "Marcadores"),
-            ("cmd:downloads", "Descargas"),
-            ("cmd:extensions", "Extensiones"),
-            ("cmd:assistant", "Asistente IA"),
-            ("cmd:palette", "Paleta de comandos"),
+            ("cmd:settings", tr("Ajustes")),
+            ("cmd:history", tr("Historial")),
+            ("cmd:bookmarks", tr("Marcadores")),
+            ("cmd:downloads", tr("Descargas")),
+            ("cmd:extensions", tr("Extensiones")),
+            ("cmd:assistant", tr("Asistente IA")),
+            ("cmd:palette", tr("Paleta de comandos")),
         ] {
             if let Some(s) = ferrosurf_core::util::match_score(c.trim(), label)
                 .or(c.trim().is_empty().then_some(1))
@@ -631,7 +638,7 @@ pub fn dropdown(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                             SuggestionKind::History | SuggestionKind::Bookmark => {
                                 ferrosurf_core::util::pretty_url(&s.url)
                             }
-                            SuggestionKind::OpenTab => "Cambiar a esta pestaña".into(),
+                            SuggestionKind::OpenTab => tr("Cambiar a esta pestaña").into(),
                             _ => String::new(),
                         };
                         if !sub.is_empty() {

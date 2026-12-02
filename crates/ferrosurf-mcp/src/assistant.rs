@@ -1,6 +1,7 @@
 //! In-browser AI assistant: streaming agent loop with tool use for Anthropic and
 //! OpenAI-compatible providers.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -831,10 +832,10 @@ async fn stream_completion(
             Err(_) => {
                 idle += step;
                 if idle >= IDLE_TIMEOUT {
-                    bail!(
-                        "the model stopped responding (no data for {}s)",
-                        IDLE_TIMEOUT.as_secs()
-                    );
+                    bail!(trf(
+                        tr("el modelo dejó de responder (sin datos durante {secs} s)"),
+                        &[("secs", &IDLE_TIMEOUT.as_secs())]
+                    ));
                 }
             }
             Ok(None) => break,
@@ -934,7 +935,7 @@ pub async fn run_turn(
         };
         if turn.stop_reason.as_deref() == Some("refusal") {
             let _ = events.send(AssistantEvent::Error(
-                "The model declined to respond to this request.".into(),
+                tr("El modelo se negó a responder a esta petición.").into(),
             ));
             return;
         }
@@ -947,7 +948,7 @@ pub async fn run_turn(
         }
         if calls.is_empty() {
             if turn.stop_reason.as_deref() == Some("max_tokens") && !turn.text().is_empty() {
-                let note = "\n\n[Response cut off: max tokens reached.]";
+                let note = tr("\n\n[Respuesta cortada: se alcanzó el máximo de tokens.]");
                 let _ = events.send(AssistantEvent::TextDelta(note.into()));
                 if let Some(ChatMessage { parts, .. }) = messages.last_mut() {
                     parts.push(ChatPart::Text { text: note.into() });
@@ -964,7 +965,7 @@ pub async fn run_turn(
                 args: call.args.clone(),
             });
             let out = if cancel.load(Ordering::SeqCst) {
-                ToolOutput::error("Cancelled by user.")
+                ToolOutput::error(tr("Cancelado por el usuario."))
             } else {
                 match routes.get(&call.name) {
                     Some(i) => tools[*i].call(&call.name, call.args.clone()).await,
@@ -990,7 +991,9 @@ pub async fn run_turn(
         });
     }
     if exhausted {
-        let note = "I stopped because I reached the maximum number of tool-use steps for one request. Ask me to continue if you want me to keep going.";
+        let note = tr(
+            "Me detuve porque alcancé el máximo de pasos con herramientas para una petición. Pídeme que continúe si quieres que siga.",
+        );
         let _ = events.send(AssistantEvent::TextDelta(note.into()));
         messages.push(ChatMessage::assistant(note));
     }
@@ -1529,7 +1532,7 @@ data: [DONE]
         let AssistantEvent::TurnComplete { messages } = evs.last().unwrap() else {
             panic!()
         };
-        assert!(messages.last().unwrap().text().contains("maximum number"));
+        assert!(messages.last().unwrap().text().contains("máximo de pasos"));
     }
 
     #[tokio::test]
