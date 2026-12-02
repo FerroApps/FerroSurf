@@ -9,6 +9,7 @@
 //! threads. Nothing here touches the network until the app calls
 //! [`net::check`] or [`perform_install`].
 
+use ferrosurf_core::i18n::tr;
 pub mod extract;
 pub mod install;
 pub mod method;
@@ -75,10 +76,9 @@ impl fmt::Display for UpdateError {
         match self {
             Self::Network(e) => write!(f, "error de red: {e}"),
             Self::Http(s) => write!(f, "GitHub respondió HTTP {s}"),
-            Self::RateLimited => write!(
-                f,
-                "GitHub está limitando las comprobaciones; inténtalo más tarde"
-            ),
+            Self::RateLimited => f.write_str(tr(
+                "GitHub está limitando las comprobaciones; inténtalo más tarde",
+            )),
             Self::TooLarge => write!(f, "la descarga es más grande de lo esperado"),
             Self::Insecure(h) => {
                 write!(f, "se rechazó una descarga desde un sitio inesperado ({h})")

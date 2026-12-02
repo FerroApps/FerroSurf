@@ -2376,6 +2376,7 @@ name = "ferrosurf-extensions"
 version = "0.5.0"
 dependencies = [
  "anyhow",
+ "ferrosurf-core",
  "hex",
  "log",
  "parking_lot",
@@ -2396,6 +2397,7 @@ dependencies = [
  "anyhow",
  "axum",
  "base64 0.22.1",
+ "ferrosurf-core",
  "futures-util",
  "log",
  "parking_lot",
@@ -2417,6 +2419,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "ciborium",
+ "ferrosurf-core",
  "getrandom 0.3.4",
  "log",
  "p256",
@@ -2441,6 +2444,7 @@ dependencies = [
 name = "ferrosurf-plugins"
 version = "0.5.0"
 dependencies = [
+ "ferrosurf-core",
  "ferrosurf-extensions",
  "ferrosurf-mcp",
  "ferrosurf-plugin-sdk",
@@ -2464,6 +2468,7 @@ name = "ferrosurf-update"
 version = "0.5.0"
 dependencies = [
  "fastrand",
+ "ferrosurf-core",
  "flate2",
  "log",
  "serde",

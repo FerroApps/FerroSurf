@@ -2,6 +2,7 @@
 //! each holding `plugin.toml`, `plugin.wasm` and optional static assets
 //! (content scripts and styles).
 
+use ferrosurf_core::i18n::tr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -104,7 +105,7 @@ fn open_zip(path: &Path) -> Result<zip::ZipArchive<std::fs::File>, String> {
     let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let len = f.metadata().map_err(|e| e.to_string())?.len();
     if len > MAX_PACKAGE_BYTES {
-        return Err("el paquete es demasiado grande".into());
+        return Err(tr("el paquete es demasiado grande").into());
     }
     zip::ZipArchive::new(f).map_err(|e| format!("not a valid .{PACKAGE_EXT}: {e}"))
 }
@@ -193,7 +194,7 @@ pub fn install(src: &Path, plugins_dir: &Path) -> Result<Manifest, String> {
                 return Err(format!("unsafe path in the package: {name:?}"));
             }
             if files.len() >= MAX_FILES {
-                return Err("el paquete tiene demasiados archivos".into());
+                return Err(tr("el paquete tiene demasiados archivos").into());
             }
             let e = z.by_name(&name).map_err(|e| e.to_string())?;
             let max = if name == "plugin.wasm" {
@@ -243,7 +244,7 @@ fn copy_dir_files(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> 
             continue;
         }
         if out.len() >= MAX_FILES {
-            return Err("el plugin tiene demasiados archivos".into());
+            return Err(tr("el plugin tiene demasiados archivos").into());
         }
         let rel = p
             .strip_prefix(root)

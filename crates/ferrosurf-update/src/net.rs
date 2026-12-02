@@ -5,6 +5,7 @@
 //! hosts, size caps and timeouts. No cookies, no account data, no machine
 //! id: just a `User-Agent: ferrosurf/<version>`.
 
+use ferrosurf_core::i18n::tr;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -159,16 +160,16 @@ fn agent(endpoint: &Endpoint, total: Duration, compressed: bool) -> ureq::Agent 
 /// query strings must not reach logs or the UI).
 fn net_err(e: ureq::Error) -> UpdateError {
     let msg = match e {
-        ureq::Error::Timeout(_) => "tiempo de espera agotado".to_owned(),
-        ureq::Error::HostNotFound => "no se encontró el servidor".to_owned(),
-        ureq::Error::ConnectionFailed => "no se pudo conectar".to_owned(),
+        ureq::Error::Timeout(_) => tr("tiempo de espera agotado").to_owned(),
+        ureq::Error::HostNotFound => tr("no se encontró el servidor").to_owned(),
+        ureq::Error::ConnectionFailed => tr("no se pudo conectar").to_owned(),
         ureq::Error::Io(e) => e.to_string(),
         ureq::Error::Tls(m) => format!("TLS: {m}"),
         ureq::Error::Rustls(e) => format!("TLS: {e}"),
         ureq::Error::BadUri(_) | ureq::Error::RequireHttpsOnly(_) => {
-            return UpdateError::Insecure("URL no válida".into());
+            return UpdateError::Insecure(tr("URL no válida").into());
         }
-        _ => "error de conexión".to_owned(),
+        _ => tr("error de conexión").to_owned(),
     };
     UpdateError::Network(msg)
 }
@@ -180,7 +181,7 @@ fn io_net_err(e: std::io::Error) -> UpdateError {
             Ok(u) => net_err(*u),
             Err(other) => UpdateError::Network(other.to_string()),
         },
-        None => UpdateError::Network("la conexión se interrumpió".into()),
+        None => UpdateError::Network(tr("la conexión se interrumpió").into()),
     }
 }
 
@@ -244,7 +245,7 @@ pub enum CheckOutcome {
 /// `GET releases/latest` with `If-None-Match` (blocking).
 pub fn check(endpoint: &Endpoint, etag: Option<&str>) -> Result<CheckOutcome, UpdateError> {
     let start = url::Url::parse(&endpoint.api_url)
-        .map_err(|_| UpdateError::Insecure("URL no válida".into()))?;
+        .map_err(|_| UpdateError::Insecure(tr("URL no válida").into()))?;
     let a = agent(endpoint, Duration::from_secs(30), true);
     let mut headers = vec![
         ("Accept", "application/vnd.github+json"),
@@ -277,7 +278,7 @@ pub fn check(endpoint: &Endpoint, etag: Option<&str>) -> Result<CheckOutcome, Up
     match Release::parse(&body) {
         Ok(release) => Ok(CheckOutcome::Release { release, etag }),
         Err(ReleaseError::Malformed) => Err(UpdateError::Network(
-            "información de la versión mal formada".into(),
+            tr("información de la versión mal formada").into(),
         )),
         Err(_) => Ok(CheckOutcome::NoRelease),
     }
@@ -313,7 +314,7 @@ fn read_capped(body: ureq::Body, cap: u64) -> Result<Vec<u8>, UpdateError> {
 }
 
 fn checked_asset_url(url: &str, endpoint: &Endpoint) -> Result<url::Url, UpdateError> {
-    let u = url::Url::parse(url).map_err(|_| UpdateError::Insecure("URL no válida".into()))?;
+    let u = url::Url::parse(url).map_err(|_| UpdateError::Insecure(tr("URL no válida").into()))?;
     if url_allowed(&u, &ALLOWED_HOSTS, endpoint.loopback) {
         Ok(u)
     } else {
@@ -394,7 +395,7 @@ pub fn download(
     }
     if total.is_some_and(|n| n != received) {
         return Err(UpdateError::Network(
-            "la descarga terminó antes de tiempo".into(),
+            tr("la descarga terminó antes de tiempo").into(),
         ));
     }
     file.flush().map_err(UpdateError::io)?;
