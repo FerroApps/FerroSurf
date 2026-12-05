@@ -1,9 +1,11 @@
 # CLAUDE.md
 
 ## Overview
-FerroSurf is a web browser in Rust (edition 2024) built on the Servo engine (`servo` 0.8 from
-crates.io). The chrome is winit + egui 0.36 (egui_glow); Servo renders each tab into an
-`OffscreenRenderingContext` that egui composites through a GL paint callback. Native MCP:
+FerroSurf is a web browser in Rust (edition 2024) built on the Servo engine, taken from git
+(servo/servo `main`, pinned with `rev = "<sha>"` in `crates/ferrosurf/Cargo.toml`; not crates.io).
+Bump it with `.github/scripts/servo-bump.sh [sha]`; `servo-bump.yml` does it weekly and opens a PR
+from `chore/servo-bump` (see docs/servo.md). The chrome is winit + egui 0.36 (egui_glow); Servo
+renders each tab into an `OffscreenRenderingContext` that egui composites through a GL paint callback. Native MCP:
 the browser is an MCP server (tools to drive tabs/pages) and an MCP client for the built-in
 AI assistant.
 
@@ -15,6 +17,8 @@ AI assistant.
   `--mcp-stdio` bridges stdio to the running browser's MCP endpoint.
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`.
   Library crates alone (no Servo build): `-p ferrosurf-core -p ferrosurf-extensions -p ferrosurf-mcp -p ferrosurf-update`.
+- Servo bump: `.github/scripts/servo-bump.sh [sha]` (rev in `crates/ferrosurf/Cargo.toml` + `cargo update -p servo`);
+  every servo crate comes from that one rev. Servo's embedding API moves: expect small fixes per bump.
 
 ## Architecture
 - `crates/ferrosurf-core` — profiles, settings, bookmarks, history (SQLite), session, downloads,
@@ -70,9 +74,17 @@ Linux users run `install.sh` (`curl ... | sh`; `-s -- --uninstall`); test it wit
   from that frame must go through `display_to_edit_index`; never compute a selection length from
   the frame's buffer (v0.3.0 selected only 28 of 36 chars). A plain focusing click selects all on
   release (`focus_click_selection`), a drag keeps its range, a click while focused places the caret.
-- Servo 0.8 ships several web APIs behind prefs that default OFF (`servo-config` `Preferences`:
-  IntersectionObserver, IndexedDB, Web Animations, container queries, …). Scripts that call a missing
-  constructor throw and leave blank pages (DuckDuckGo Images' grid). `settings.experimental_web_features`
+- Servo ships several web APIs behind prefs that default OFF (`servo-config` `Preferences`:
+  IntersectionObserver, IndexedDB, Web Animations, container queries, …;
+  `:has()` is not wired up at all). Scripts that call a missing constructor throw and leave blank pages (DuckDuckGo Images' grid). `settings.experimental_web_features`
   (default on, applied in `app.rs` when Servo is built) turns on IntersectionObserver; check the
   prefs before blaming the blocker. `blocker::tests::builtin_list_allows_duckduckgo_images` guards
   the blocker side; never fake another browser's UA to work around engine gaps.
+- Quit (`App::quit` + `App::exiting`, `src/shutdown.rs`): our state (session, settings, history, MCP
+  marker) is saved and the windows destroyed first (window gone in < 100 ms); then Servo is dropped,
+  which flushes cookies/HSTS but waits for every script thread WITHOUT a timeout (a page in a sync
+  XHR to a dead server hung the process forever). A `Watchdog` bounds that to
+  `ENGINE_SHUTDOWN_DEADLINE` and then `_exit`s / `TerminateProcess`es (never `process::exit`:
+  SpiderMonkey's static destructors crash with Servo threads alive), starting a pending update
+  restart first. Never add unbounded work after the windows close. Test:
+  `xvfb-run -a cargo test -p ferrosurf --test quit_deadline` (skips without a display).

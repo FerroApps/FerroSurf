@@ -89,7 +89,7 @@ pub fn mouse_button_event(pressed: bool, button: MouseButton, x: f32, y: f32) ->
     InputEvent::MouseButton(MouseButtonEvent::new(action, button, point(x, y)))
 }
 
-pub fn wheel(delta: MouseScrollDelta, x: f32, y: f32) -> InputEvent {
+pub fn wheel(delta: MouseScrollDelta, x: f32, y: f32, mods: ModifiersState) -> InputEvent {
     let (dx, dy, mode) = match delta {
         MouseScrollDelta::LineDelta(dx, dy) => (
             dx as f64 * LINE_HEIGHT,
@@ -99,6 +99,7 @@ pub fn wheel(delta: MouseScrollDelta, x: f32, y: f32) -> InputEvent {
         MouseScrollDelta::PixelDelta(d) => (d.x, d.y, WheelMode::DeltaPixel),
     };
     // winit and Servo use the same sign convention here (verified on X11 and Wayland).
+    // Servo turns a vertical wheel into a horizontal one while Shift is held.
     InputEvent::Wheel(WheelEvent::new(
         WheelDelta {
             x: dx,
@@ -107,6 +108,7 @@ pub fn wheel(delta: MouseScrollDelta, x: f32, y: f32) -> InputEvent {
             mode,
         },
         point(x, y),
+        modifiers(mods),
     ))
 }
 

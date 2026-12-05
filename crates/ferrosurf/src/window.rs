@@ -403,8 +403,12 @@ impl BrowserWindow {
                     return false;
                 };
                 let local = p - sb.rect_px.min;
-                sb.webview
-                    .notify_input_event(crate::input::wheel(*delta, local.x, local.y));
+                sb.webview.notify_input_event(crate::input::wheel(
+                    *delta,
+                    local.x,
+                    local.y,
+                    self.modifiers,
+                ));
                 true
             }
             WindowEvent::KeyboardInput {
@@ -421,12 +425,7 @@ impl BrowserWindow {
                 if sb.focused && !self.egui_ctx.egui_wants_keyboard_input() =>
             {
                 sb.webview
-                    .notify_input_event(InputEvent::Ime(servo::ImeEvent::Composition(
-                        servo::CompositionEvent {
-                            state: servo::CompositionState::End,
-                            data: text.clone(),
-                        },
-                    )));
+                    .notify_input_event(InputEvent::Ime(servo::ImeEvent::Commit(text.clone())));
                 true
             }
             _ => false,
@@ -1269,7 +1268,12 @@ impl BrowserWindow {
                             }
                         } else if let Some(w) = self.active_webview() {
                             let local = p - self.content_rect_px.min;
-                            w.notify_input_event(crate::input::wheel(*delta, local.x, local.y));
+                            w.notify_input_event(crate::input::wheel(
+                                *delta,
+                                local.x,
+                                local.y,
+                                self.modifiers,
+                            ));
                         }
                     }
                 }
@@ -1291,12 +1295,7 @@ impl BrowserWindow {
                 if !self.egui_ctx.egui_wants_keyboard_input()
                     && let Some(w) = self.active_webview()
                 {
-                    w.notify_input_event(InputEvent::Ime(servo::ImeEvent::Composition(
-                        servo::CompositionEvent {
-                            state: servo::CompositionState::End,
-                            data: text.clone(),
-                        },
-                    )));
+                    w.notify_input_event(InputEvent::Ime(servo::ImeEvent::Commit(text.clone())));
                 }
             }
             WindowEvent::Focused(focused) => {
