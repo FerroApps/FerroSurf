@@ -1290,6 +1290,9 @@ impl Running {
                 for w in &mut self.windows {
                     crate::ui::theme::apply(&w.egui_ctx, &self.profile, w.window.theme());
                 }
+                for wi in 0..self.windows.len() {
+                    self.with_window(wi, |w, env| w.apply_web_theme(env));
+                }
                 self.request_redraw_all();
             }
             AppCmd::ClearBrowsingData {

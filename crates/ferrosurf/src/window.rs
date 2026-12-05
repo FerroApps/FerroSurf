@@ -321,11 +321,7 @@ impl BrowserWindow {
             .user_content_manager(env.ucm.clone())
             .build();
         webview.resize(size);
-        webview.notify_theme_change(if env.profile.settings.appearance.web_dark_mode {
-            servo::Theme::Dark
-        } else {
-            servo::Theme::Light
-        });
+        webview.notify_theme_change(web_theme(&env.profile.settings));
         self.sidebar = Some(SidebarView {
             panel_id: panel.id,
             webview,
@@ -466,12 +462,18 @@ impl BrowserWindow {
 
     fn configure_webview(&self, env: &Env, webview: &WebView) {
         webview.resize(self.content_size());
-        let web_dark = env.profile.settings.appearance.web_dark_mode;
-        webview.notify_theme_change(if web_dark {
-            servo::Theme::Dark
-        } else {
-            servo::Theme::Light
-        });
+        webview.notify_theme_change(web_theme(&env.profile.settings));
+    }
+
+    /// Re-send the `prefers-color-scheme` theme to every live webview of this window (tabs
+    /// and the sidebar panel). Called when the settings change: without it, toggling "dark
+    /// mode on web pages" only reached webviews created afterwards.
+    pub fn apply_web_theme(&self, env: &Env) {
+        let theme = web_theme(&env.profile.settings);
+        let tabs = self.tabs.iter().filter_map(|t| t.webview.as_ref());
+        for webview in tabs.chain(self.sidebar.iter().map(|sb| &sb.webview)) {
+            webview.notify_theme_change(theme);
+        }
     }
 
     pub fn ensure_awake(&mut self, env: &Env, idx: usize) {
@@ -1433,6 +1435,15 @@ pub fn interpret_input(env: &Env, input: &str) -> Option<Url> {
     Some(url)
 }
 
+/// The `prefers-color-scheme` theme web pages should see for these settings.
+pub fn web_theme(settings: &ferrosurf_core::settings::Settings) -> servo::Theme {
+    if settings.appearance.web_dark_mode {
+        servo::Theme::Dark
+    } else {
+        servo::Theme::Light
+    }
+}
+
 pub fn next_zoom(current: f32, up: bool) -> f32 {
     const STEPS: &[f32] = &[
         0.3, 0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0,
@@ -1491,3 +1502,16 @@ fn load_window_icon() -> Option<winit::window::Icon> {
 }
 
 pub type WakeFn = Arc<dyn Fn() + Send + Sync>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn web_theme_follows_the_dark_mode_setting() {
+        let mut settings = ferrosurf_core::settings::Settings::default();
+        assert_eq!(web_theme(&settings), servo::Theme::Light);
+        settings.appearance.web_dark_mode = true;
+        assert_eq!(web_theme(&settings), servo::Theme::Dark);
+    }
+}
