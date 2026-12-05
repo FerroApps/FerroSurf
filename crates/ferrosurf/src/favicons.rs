@@ -70,11 +70,9 @@ pub fn fit_icon(img: image::RgbaImage, max_px: u32) -> image::RgbaImage {
     for p in out.pixels_mut() {
         let a = p[3] as u16;
         for c in p.0.iter_mut().take(3) {
-            *c = if a == 0 {
-                0
-            } else {
-                ((*c as u16 * 255 + a / 2) / a).min(255) as u8
-            };
+            *c = (*c as u16 * 255 + a / 2)
+                .checked_div(a)
+                .map_or(0, |v| v.min(255) as u8);
         }
     }
     out
