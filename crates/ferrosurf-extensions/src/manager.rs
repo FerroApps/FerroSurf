@@ -4,6 +4,7 @@ use crate::blocker::DnrRule;
 use crate::extension::{Extension, InstallSource, safe_join};
 use crate::manifest::Manifest;
 use anyhow::{Context, anyhow, bail};
+use ferrosurf_core::i18n::{tr, trf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Cursor, Read, Write};
@@ -150,13 +151,13 @@ fn zip_payload(data: &[u8]) -> anyhow::Result<&[u8]> {
         if let Some(i) = data.windows(4).position(|w| w == PK) {
             return Ok(&data[i..]);
         }
-        bail!("CRX file contains no zip payload");
+        bail!(tr("el archivo CRX no contiene un zip"));
     }
     // Zip files with a prefix (e.g. self-extractors): scan.
     data.windows(4)
         .position(|w| w == PK)
         .map(|i| &data[i..])
-        .ok_or_else(|| anyhow!("not a zip/xpi/crx archive"))
+        .ok_or_else(|| anyhow!(tr("no es un archivo zip, xpi ni crx")))
 }
 
 fn extract_zip(data: &[u8], dest: &Path) -> anyhow::Result<()> {
@@ -214,7 +215,7 @@ fn find_manifest_root(dir: &Path) -> anyhow::Result<PathBuf> {
             return Ok(d);
         }
     }
-    bail!("archive contains no manifest.json")
+    bail!(tr("el archivo no contiene manifest.json"))
 }
 
 fn percent_decode(s: &str) -> Option<String> {
@@ -450,7 +451,7 @@ impl ExtensionManager {
             .exts
             .iter()
             .position(|e| e.id == id)
-            .ok_or_else(|| anyhow!("no such extension: {id}"))?;
+            .ok_or_else(|| anyhow!(trf(tr("no existe la extensión {id}"), &[("id", &id)])))?;
         let ext = self.exts.remove(pos);
         if ext.source != InstallSource::Unpacked {
             self.remove_copy(&ext.id);
@@ -463,7 +464,7 @@ impl ExtensionManager {
             .exts
             .iter_mut()
             .find(|e| e.id == id)
-            .ok_or_else(|| anyhow!("no such extension: {id}"))?;
+            .ok_or_else(|| anyhow!(trf(tr("no existe la extensión {id}"), &[("id", &id)])))?;
         e.enabled = enabled;
         self.save()
     }

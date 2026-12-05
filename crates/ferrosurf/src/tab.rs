@@ -1,5 +1,6 @@
 //! A browser tab. A tab may be "asleep" (no WebView) to save memory; it is woken on demand.
 
+use ferrosurf_core::i18n::tr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -131,10 +132,10 @@ impl Tab {
         }
         match &self.url {
             Some(u) if u.as_str() == "ferro://newtab" || u.as_str() == "ferro://newtab/" => {
-                "Nueva pestaña".into()
+                tr("Nueva pestaña").into()
             }
             Some(u) => ferrosurf_core::util::pretty_url(u.as_str()),
-            None => "Nueva pestaña".into(),
+            None => tr("Nueva pestaña").into(),
         }
     }
 

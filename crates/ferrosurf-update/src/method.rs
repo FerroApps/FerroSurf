@@ -3,6 +3,7 @@
 //! `current_exe()`, the environment and a few file checks) so every case
 //! is unit-tested.
 
+use ferrosurf_core::i18n::tr;
 use std::path::{Path, PathBuf};
 
 use crate::CRATE;
@@ -108,13 +109,15 @@ impl InstallMethod {
             Self::WindowsZip { dir } => format!("Carpeta del zip ({})", dir.display()),
             Self::Cargo => "cargo install".to_owned(),
             Self::Manual(r) => match r {
-                ManualReason::SystemPath => "Ubicación del sistema o gestor de paquetes".to_owned(),
+                ManualReason::SystemPath => {
+                    tr("Ubicación del sistema o gestor de paquetes").to_owned()
+                }
                 ManualReason::Sandbox(s) => (*s).to_owned(),
                 ManualReason::BuildDir => {
-                    "Compilación de desarrollo (carpeta target de cargo)".to_owned()
+                    tr("Compilación de desarrollo (carpeta target de cargo)").to_owned()
                 }
-                ManualReason::ReadOnly => "Carpeta de solo lectura".to_owned(),
-                ManualReason::Unsupported => "Plataforma sin versiones publicadas".to_owned(),
+                ManualReason::ReadOnly => tr("Carpeta de solo lectura").to_owned(),
+                ManualReason::Unsupported => tr("Plataforma sin versiones publicadas").to_owned(),
             },
         }
     }
@@ -122,25 +125,25 @@ impl InstallMethod {
     /// One sentence on what "Actualizar" does with this method.
     pub fn explanation(&self) -> &'static str {
         match self {
-            Self::Script(_) | Self::WindowsZip { .. } => {
-                "FerroSurf descarga la versión desde GitHub, comprueba su suma SHA-256 y se reemplaza a sí mismo."
-            }
-            Self::Cargo => "Instalado con cargo: actualízalo con el comando de abajo.",
-            Self::Manual(ManualReason::Sandbox(_)) => {
-                "Este paquete se actualiza con su propia tienda o imagen; la página de la versión tiene los detalles."
-            }
-            Self::Manual(ManualReason::ReadOnly) => {
-                "FerroSurf no puede escribir en su carpeta: descarga la nueva versión desde la página de la versión."
-            }
+            Self::Script(_) | Self::WindowsZip { .. } => tr(
+                "FerroSurf descarga la versión desde GitHub, comprueba su suma SHA-256 y se reemplaza a sí mismo.",
+            ),
+            Self::Cargo => tr("Instalado con cargo: actualízalo con el comando de abajo."),
+            Self::Manual(ManualReason::Sandbox(_)) => tr(
+                "Este paquete se actualiza con su propia tienda o imagen; la página de la versión tiene los detalles.",
+            ),
+            Self::Manual(ManualReason::ReadOnly) => tr(
+                "FerroSurf no puede escribir en su carpeta: descarga la nueva versión desde la página de la versión.",
+            ),
             Self::Manual(ManualReason::BuildDir) => {
-                "Es una compilación de desarrollo: actualiza el código y vuelve a compilar."
+                tr("Es una compilación de desarrollo: actualiza el código y vuelve a compilar.")
             }
-            Self::Manual(ManualReason::Unsupported) => {
-                "No hay versiones publicadas para este sistema: compílalo desde el código fuente."
-            }
-            Self::Manual(ManualReason::SystemPath) => {
-                "FerroSurf no se instaló con su script de instalación: descarga la nueva versión desde la página de la versión o actualízala con tu gestor de paquetes."
-            }
+            Self::Manual(ManualReason::Unsupported) => tr(
+                "No hay versiones publicadas para este sistema: compílalo desde el código fuente.",
+            ),
+            Self::Manual(ManualReason::SystemPath) => tr(
+                "FerroSurf no se instaló con su script de instalación: descarga la nueva versión desde la página de la versión o actualízala con tu gestor de paquetes.",
+            ),
         }
     }
 }

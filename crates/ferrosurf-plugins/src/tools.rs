@@ -1,6 +1,7 @@
 //! Plugin tools as an MCP `ToolHandler`: what the MCP server and the AI
 //! assistant see of `[[tools]]`.
 
+use ferrosurf_core::i18n::tr;
 use ferrosurf_mcp::server::{BoxFuture, ToolDef, ToolHandler, ToolOutput};
 use ferrosurf_plugin_sdk::abi::{self, McpToolOutput};
 use serde_json::Value;
@@ -41,11 +42,13 @@ impl ToolHandler for PluginToolHandler {
                 Ok(Ok(Ok(Some(bytes)))) => match abi::decode::<McpToolOutput>(&bytes) {
                     Ok(o) if o.is_error => ToolOutput::error(o.content_text),
                     Ok(o) => ToolOutput::text(o.content_text),
-                    Err(_) => ToolOutput::error("la herramienta devolvió una respuesta inválida"),
+                    Err(_) => {
+                        ToolOutput::error(tr("la herramienta devolvió una respuesta inválida"))
+                    }
                 },
-                Ok(Ok(Ok(None))) => ToolOutput::error("la herramienta no devolvió nada"),
+                Ok(Ok(Ok(None))) => ToolOutput::error(tr("la herramienta no devolvió nada")),
                 Ok(Ok(Err(e))) => ToolOutput::error(e),
-                _ => ToolOutput::error("la herramienta no respondió a tiempo"),
+                _ => ToolOutput::error(tr("la herramienta no respondió a tiempo")),
             }
         })
     }

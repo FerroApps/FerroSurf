@@ -329,6 +329,8 @@ pub struct Settings {
     pub confirm_close_many_tabs: bool,
     /// Suspend background tabs after this many minutes (0 = never) to save memory.
     pub tab_sleep_minutes: u32,
+    /// UI language: `system` (default), `en` or `es`. Parsed by `i18n::LangPref`; kept as
+    /// a string so older or unknown values load as `system`.
     pub language: String,
     pub sidebar: SidebarSettings,
 }

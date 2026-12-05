@@ -1,6 +1,7 @@
 //! Page-initiated UI: alert/confirm/prompt, context menus, <select> popups, color pickers,
 //! HTTP auth, permission doorhangers and the bookmark editor.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::collections::HashMap;
 
 use egui::{Color32, Id, Pos2, Rect, RichText, Sense, Vec2};
@@ -33,12 +34,12 @@ pub fn permission_kind(feature: PermissionFeature) -> PermissionKind {
 
 fn permission_label(kind: &PermissionKind) -> (&'static str, String) {
     match kind {
-        PermissionKind::Geolocation => (icon::MAP_PIN, "conocer tu ubicación".into()),
+        PermissionKind::Geolocation => (icon::MAP_PIN, tr("conocer tu ubicación").into()),
         PermissionKind::Notifications => (icon::BELL, "mostrar notificaciones".into()),
-        PermissionKind::Camera => (icon::VIDEO_CAMERA, "usar tu cámara".into()),
-        PermissionKind::Microphone => (icon::MICROPHONE, "usar tu micrófono".into()),
-        PermissionKind::Midi => (icon::PIANO_KEYS, "acceder a dispositivos MIDI".into()),
-        PermissionKind::Clipboard => (icon::CLIPBOARD, "leer el portapapeles".into()),
+        PermissionKind::Camera => (icon::VIDEO_CAMERA, tr("usar tu cámara").into()),
+        PermissionKind::Microphone => (icon::MICROPHONE, tr("usar tu micrófono").into()),
+        PermissionKind::Midi => (icon::PIANO_KEYS, tr("acceder a dispositivos MIDI").into()),
+        PermissionKind::Clipboard => (icon::CLIPBOARD, tr("leer el portapapeles").into()),
         other => (icon::KEY, format!("usar «{other:?}»")),
     }
 }
@@ -110,13 +111,13 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                         }
                         ui.add_space(12.0);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::accent_button(ui, "Aceptar").clicked()
+                            if widgets::accent_button(ui, tr("Aceptar")).clicked()
                                 || ui.input(|i| i.key_pressed(egui::Key::Enter))
                             {
                                 outcome = Some(true);
                             }
                             if !matches!(dialog, SimpleDialog::Alert(_))
-                                && widgets::subtle_button(ui, "Cancelar").clicked()
+                                && widgets::subtle_button(ui, tr("Cancelar")).clicked()
                             {
                                 outcome = Some(false);
                             }
@@ -148,11 +149,11 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                             let link = info.link_url.clone();
                             let image = info.image_url.clone();
                             if let Some(link) = &link {
-                                if ui.button(format!("{}  Abrir enlace en una pestaña nueva", icon::ARROW_SQUARE_OUT)).clicked() {
+                                if ui.button(format!("{}  {}", icon::ARROW_SQUARE_OUT, tr("Abrir enlace en una pestaña nueva"))).clicked() {
                                     cmds.push(Cmd::OpenUrl { url: link.clone(), disposition: Disposition::NewBackgroundTab });
                                     close = true;
                                 }
-                                if ui.button(format!("{}  Abrir enlace en una ventana nueva", icon::APP_WINDOW)).clicked() {
+                                if ui.button(format!("{}  {}", icon::APP_WINDOW, tr("Abrir enlace en una ventana nueva"))).clicked() {
                                     cmds.push(Cmd::App(AppCmd::NewWindow { urls: vec![link.clone()] }));
                                     close = true;
                                 }
@@ -160,14 +161,14 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                                     cmds.push(Cmd::Download { url: link.clone() });
                                     close = true;
                                 }
-                                if ui.button(format!("{}  Copiar dirección del enlace", icon::LINK)).clicked() {
+                                if ui.button(format!("{}  {}", icon::LINK, tr("Copiar dirección del enlace"))).clicked() {
                                     ui.ctx().copy_text(link.to_string());
                                     close = true;
                                 }
                                 ui.separator();
                             }
                             if let Some(img) = &image {
-                                if ui.button(format!("{}  Abrir imagen en una pestaña nueva", icon::IMAGE)).clicked() {
+                                if ui.button(format!("{}  {}", icon::IMAGE, tr("Abrir imagen en una pestaña nueva"))).clicked() {
                                     cmds.push(Cmd::OpenUrl { url: img.clone(), disposition: Disposition::NewBackgroundTab });
                                     close = true;
                                 }
@@ -175,7 +176,7 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                                     cmds.push(Cmd::Download { url: img.clone() });
                                     close = true;
                                 }
-                                if ui.button(format!("{}  Copiar dirección de la imagen", icon::LINK)).clicked() {
+                                if ui.button(format!("{}  {}", icon::LINK, tr("Copiar dirección de la imagen"))).clicked() {
                                     ui.ctx().copy_text(img.to_string());
                                     close = true;
                                 }
@@ -216,24 +217,24 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                             if !ai_enabled {
                                 // Assistant disabled in settings: no AI entries.
                             } else if info.flags.contains(ContextMenuElementInformationFlags::Selection) {
-                                if ui.button(format!("{}  Preguntar al asistente sobre la selección", icon::SPARKLE)).clicked() {
+                                if ui.button(format!("{}  {}", icon::SPARKLE, tr("Preguntar al asistente sobre la selección"))).clicked() {
                                     cmds.push(Cmd::EvalInActive(ASK_SELECTION_JS.into()));
                                     w.chrome.assistant_open = true;
                                     cmds.push(Cmd::App(AppCmd::StartAssistant {
-                                        text: "Explica el texto que tengo seleccionado en la página (usa browser_eval_js con `String(window.getSelection())` para leerlo).".into(),
+                                        text: tr("Explica el texto que tengo seleccionado en la página (usa browser_eval_js con `String(window.getSelection())` para leerlo).").into(),
                                     }));
                                     close = true;
                                 }
-                            } else if ui.button(format!("{}  Preguntar al asistente sobre esta página", icon::SPARKLE)).clicked() {
+                            } else if ui.button(format!("{}  {}", icon::SPARKLE, tr("Preguntar al asistente sobre esta página"))).clicked() {
                                 w.chrome.assistant_open = true;
-                                cmds.push(Cmd::App(AppCmd::StartAssistant { text: "Resume esta página.".into() }));
+                                cmds.push(Cmd::App(AppCmd::StartAssistant { text: tr("Resume esta página.").into() }));
                                 close = true;
                             }
-                            if ui.button(format!("{}  Añadir a marcadores", icon::STAR)).clicked() {
+                            if ui.button(format!("{}  {}", icon::STAR, tr("Añadir a marcadores"))).clicked() {
                                 cmds.push(Cmd::Action(Action::BookmarkPage));
                                 close = true;
                             }
-                            if ui.button(format!("{}  Ver código fuente", icon::CODE)).clicked() {
+                            if ui.button(format!("{}  {}", icon::CODE, tr("Ver código fuente"))).clicked() {
                                 cmds.push(Cmd::Action(Action::ViewSource));
                                 close = true;
                             }
@@ -366,7 +367,7 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                                 egui::color_picker::Alpha::Opaque,
                             );
                             ui.horizontal(|ui| {
-                                if widgets::accent_button(ui, "Aceptar").clicked() {
+                                if widgets::accent_button(ui, tr("Aceptar")).clicked() {
                                     done = true;
                                 }
                             });
@@ -413,11 +414,19 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
             .frame(modal_frame(&pal))
             .show(ctx, |ui| {
                 ui.set_width(380.0);
-                ui.label(RichText::new(format!("{}  Iniciar sesión", icon::KEY)).heading());
+                ui.label(
+                    RichText::new(format!("{}  {}", icon::KEY, tr("Iniciar sesión"))).heading(),
+                );
                 ui.label(if proxy {
-                    format!("El proxy {host} requiere usuario y contraseña")
+                    trf(
+                        tr("El proxy {host} requiere usuario y contraseña"),
+                        &[("host", &host)],
+                    )
                 } else {
-                    format!("{host} requiere usuario y contraseña")
+                    trf(
+                        tr("{host} requiere usuario y contraseña"),
+                        &[("host", &host)],
+                    )
                 });
                 ui.add_space(8.0);
                 ui.add(
@@ -428,7 +437,7 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                 let pw = ui.add(
                     egui::TextEdit::singleline(&mut prompt.password)
                         .password(true)
-                        .hint_text("Contraseña")
+                        .hint_text(tr("Contraseña"))
                         .desired_width(f32::INFINITY),
                 );
                 if pw.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -436,10 +445,10 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
                 }
                 ui.add_space(10.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::accent_button(ui, "Iniciar sesión").clicked() {
+                    if widgets::accent_button(ui, tr("Iniciar sesión")).clicked() {
                         submit = Some(true);
                     }
-                    if widgets::subtle_button(ui, "Cancelar").clicked() {
+                    if widgets::subtle_button(ui, tr("Cancelar")).clicked() {
                         submit = Some(false);
                     }
                 });
@@ -459,13 +468,13 @@ pub fn show_all(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env, cmds:
 
 fn spanish_label(action: &ContextMenuAction) -> Option<&'static str> {
     Some(match action {
-        ContextMenuAction::GoBack => "Atrás",
-        ContextMenuAction::GoForward => "Adelante",
-        ContextMenuAction::Reload => "Recargar",
-        ContextMenuAction::Cut => "Cortar",
-        ContextMenuAction::Copy => "Copiar",
-        ContextMenuAction::Paste => "Pegar",
-        ContextMenuAction::SelectAll => "Seleccionar todo",
+        ContextMenuAction::GoBack => tr("Atrás"),
+        ContextMenuAction::GoForward => tr("Adelante"),
+        ContextMenuAction::Reload => tr("Recargar"),
+        ContextMenuAction::Cut => tr("Cortar"),
+        ContextMenuAction::Copy => tr("Copiar"),
+        ContextMenuAction::Paste => tr("Pegar"),
+        ContextMenuAction::SelectAll => tr("Seleccionar todo"),
         _ => return None,
     })
 }
@@ -504,18 +513,18 @@ fn store_bar(
                     ui.vertical(|ui| {
                         ui.label(RichText::new(format!("Extensión de {}", item.store_name())).strong());
                         ui.label(
-                            RichText::new("El botón de la tienda solo funciona en su navegador. Instálala desde aquí.")
+                            RichText::new(tr("El botón de la tienda solo funciona en su navegador. Instálala desde aquí."))
                                 .small()
                                 .color(pal.text_dim),
                         );
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(icon::X).on_hover_text("Ocultar").clicked() {
+                        if ui.button(icon::X).on_hover_text(tr("Ocultar")).clicked() {
                             env.profile.store_dismissed.insert(url.to_string());
                         }
                         if busy {
                             ui.spinner();
-                        } else if widgets::accent_button(ui, "Instalar en FerroSurf").clicked() {
+                        } else if widgets::accent_button(ui, tr("Instalar en FerroSurf")).clicked() {
                             cmds.push(Cmd::App(AppCmd::InstallFromStore(item.clone())));
                         }
                     });
@@ -565,17 +574,17 @@ pub fn doorhangers(
                     let mut remember =
                         ui.data_mut(|d| *d.get_temp_mut_or(Id::new("perm-remember"), true));
                     if ui
-                        .checkbox(&mut remember, "Recordar esta decisión")
+                        .checkbox(&mut remember, tr("Recordar esta decisión"))
                         .changed()
                     {
                         ui.data_mut(|d| d.insert_temp(Id::new("perm-remember"), remember));
                     }
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if widgets::accent_button(ui, "Permitir").clicked() {
+                        if widgets::accent_button(ui, tr("Permitir")).clicked() {
                             decision = Some((Decision::Allow, remember));
                         }
-                        if widgets::subtle_button(ui, "Bloquear").clicked() {
+                        if widgets::subtle_button(ui, tr("Bloquear")).clicked() {
                             decision = Some((Decision::Deny, remember));
                         }
                     });
@@ -617,7 +626,7 @@ fn bookmark_editor(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env) {
                 .show(ui, |ui| {
                     ui.set_width(310.0);
                     ui.label(
-                        RichText::new(format!("{}  Marcador añadido", icon::STAR))
+                        RichText::new(format!("{}  {}", icon::STAR, tr("Marcador añadido")))
                             .strong()
                             .color(pal.accent),
                     );
@@ -640,10 +649,10 @@ fn bookmark_editor(ctx: &egui::Context, w: &mut BrowserWindow, env: &mut Env) {
                         });
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        if widgets::accent_button(ui, "Listo").clicked() {
+                        if widgets::accent_button(ui, tr("Listo")).clicked() {
                             close = true;
                         }
-                        if widgets::subtle_button(ui, "Eliminar").clicked() {
+                        if widgets::subtle_button(ui, tr("Eliminar")).clicked() {
                             remove = true;
                         }
                     });

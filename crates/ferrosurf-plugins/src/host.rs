@@ -1,6 +1,7 @@
 //! [`PluginHost`]: the UI-thread facade over manifests, state, the engine
 //! thread and the browser extension points.
 
+use ferrosurf_core::i18n::tr;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -716,14 +717,14 @@ impl PluginHost {
             let p = active
                 .plugins
                 .get(plugin_id)
-                .ok_or("el plugin no está activo")?;
+                .ok_or(tr("el plugin no está activo"))?;
             if !p.manifest.commands.iter().any(|c| c.id == command_id) {
                 return Err(format!("comando {command_id:?} desconocido"));
             }
             active
                 .handle
                 .clone()
-                .ok_or("el motor de plugins no está activo")?
+                .ok_or(tr("el motor de plugins no está activo"))?
         };
         let input = CommandInput {
             command: command_id.to_owned(),
@@ -874,7 +875,7 @@ impl PluginHost {
                 active
                     .handle
                     .clone()
-                    .ok_or("el motor de plugins no está activo")?,
+                    .ok_or(tr("el motor de plugins no está activo"))?,
                 p.manifest.id.clone(),
                 t.name.clone(),
             )
@@ -931,13 +932,13 @@ impl PluginHost {
             match active.plugins.get(plugin_id) {
                 Some(p) if p.has(Permission::PageMessages) => {
                     let Some(h) = active.handle.clone() else {
-                        fail(&tx, "el motor de plugins no está activo");
+                        fail(&tx, tr("el motor de plugins no está activo"));
                         return rx;
                     };
                     (h, p.manifest.clone())
                 }
                 _ => {
-                    fail(&tx, "plugin no disponible");
+                    fail(&tx, tr("plugin no disponible"));
                     return rx;
                 }
             }
@@ -953,7 +954,7 @@ impl PluginHost {
                 .any(|p| ferrosurf_extensions::MatchPattern::parse(p).is_ok_and(|mp| mp.matches(u)))
         });
         if !allowed {
-            fail(&tx, "origen no permitido");
+            fail(&tx, tr("origen no permitido"));
             return rx;
         }
         let payload_json = payload.to_string();
@@ -966,7 +967,7 @@ impl PluginHost {
             tab_id,
             payload_json,
         }) else {
-            fail(&tx, "mensaje inválido");
+            fail(&tx, tr("mensaje inválido"));
             return rx;
         };
         let reply: Reply = Box::new(move |r| {
@@ -977,8 +978,8 @@ impl PluginHost {
                     }
                     Ok(o) if o.reply_json.is_empty() => Ok(serde_json::Value::Null),
                     Ok(o) => serde_json::from_str(&o.reply_json)
-                        .map_err(|_| "respuesta no es JSON".to_owned()),
-                    Err(_) => Err("respuesta inválida".to_owned()),
+                        .map_err(|_| tr("respuesta no es JSON").to_owned()),
+                    Err(_) => Err(tr("respuesta inválida").to_owned()),
                 },
                 Ok(None) => Ok(serde_json::Value::Null),
                 Err(e) => Err(e),

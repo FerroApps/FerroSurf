@@ -1,5 +1,6 @@
 //! Download manager: background threads, resumable HTTP downloads, `data:` URLs.
 
+use crate::i18n::{tr, trf};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -125,7 +126,7 @@ impl DownloadManager {
                     item.state = if part_path(&item.path).exists() {
                         DownloadState::Paused
                     } else {
-                        DownloadState::Failed("Interrupted".into())
+                        DownloadState::Failed(tr("interrumpida").into())
                     };
                 }
                 let dir = item
@@ -558,7 +559,7 @@ impl Ctx {
             .map(|e| e.item.path.clone())
             .collect();
         let Some(e) = g.entries.iter_mut().find(|e| e.item.id == self.id) else {
-            anyhow::bail!("download removed");
+            anyhow::bail!(tr("la descarga se eliminó"));
         };
         fs::create_dir_all(&e.dir)?;
         let path = unique_path(&e.dir, name, |p| {
@@ -699,7 +700,7 @@ impl Ctx {
             let total = header("content-range").and_then(|r| parse_content_range(&r));
             match total {
                 Some((start, _)) if start != offset => {
-                    anyhow::bail!("server returned unexpected range")
+                    anyhow::bail!(tr("el servidor devolvió un rango inesperado"))
                 }
                 _ => {}
             }
@@ -799,7 +800,10 @@ impl Ctx {
         if let Some(t) = total
             && received < t
         {
-            anyhow::bail!("connection closed early ({received} of {t} bytes)");
+            anyhow::bail!(trf(
+                tr("la conexión se cerró antes de tiempo ({received} de {t} bytes)"),
+                &[("received", &received), ("t", &t)]
+            ));
         }
         self.with(|e| {
             e.item.received_bytes = received;
@@ -1033,10 +1037,10 @@ fn default_name_for_mime(mime: &str) -> String {
 pub fn parse_data_url(url: &str) -> anyhow::Result<(String, Vec<u8>)> {
     let rest = url
         .get(5..)
-        .ok_or_else(|| anyhow::anyhow!("invalid data URL"))?;
+        .ok_or_else(|| anyhow::anyhow!(tr("URL de datos no válida")))?;
     let (meta, data) = rest
         .split_once(',')
-        .ok_or_else(|| anyhow::anyhow!("invalid data URL"))?;
+        .ok_or_else(|| anyhow::anyhow!(tr("URL de datos no válida")))?;
     let mut base64 = false;
     let mut mime = String::new();
     for (i, part) in meta.split(';').enumerate() {
@@ -1058,7 +1062,12 @@ pub fn parse_data_url(url: &str) -> anyhow::Result<(String, Vec<u8>)> {
             .collect();
         base64::engine::general_purpose::STANDARD_NO_PAD
             .decode(cleaned)
-            .map_err(|e| anyhow::anyhow!("invalid base64 in data URL: {e}"))?
+            .map_err(|e| {
+                anyhow::anyhow!(trf(
+                    tr("base64 no válido en la URL de datos: {e}"),
+                    &[("e", &e)]
+                ))
+            })?
     } else {
         raw
     };

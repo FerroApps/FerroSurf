@@ -1,5 +1,6 @@
 //! Application: owns Servo, the profile, all windows, the MCP server and the assistant.
 
+use ferrosurf_core::i18n::{LangPref, tr, trf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -246,6 +247,8 @@ impl App {
             let _ = proxy.send_event(AppEvent::Wake);
         });
         let mut profile_data = ProfileData::load(profiles, profile, wake.clone())?;
+        // The UI language is applied before the first frame, from the profile's settings.
+        apply_language(&profile_data.settings);
         for dir in &self.cli.load_extension {
             let already = profile_data
                 .extensions
@@ -674,9 +677,10 @@ impl Running {
                         let _ = cb.set_text(text);
                     }
                 }
-                HostRequest::PluginDisabled { plugin, reason } => self
-                    .shared
-                    .toast(&format!("Plugin «{plugin}» desactivado: {reason}")),
+                HostRequest::PluginDisabled { plugin, reason } => self.shared.toast(&trf(
+                    tr("Plugin «{plugin}» desactivado: {reason}"),
+                    &[("plugin", &plugin), ("reason", &reason)],
+                )),
                 HostRequest::SettingChanged { .. } => {}
             }
         }
@@ -814,7 +818,7 @@ impl Running {
                     if let Some(u) = &tab.url {
                         if tab.title == "Error loading page" {
                             // Servo's network error page: don't keep failed loads in history.
-                            tab.title = "No se pudo cargar la página".into();
+                            tab.title = tr("No se pudo cargar la página").into();
                             let _ = self.profile.history.delete_url(u.as_str());
                         } else {
                             let _ = self.profile.history.update_title(u.as_str(), &tab.title);
@@ -1268,7 +1272,7 @@ impl Running {
                 None => {
                     self.shared
                         .updater
-                        .restart_failed("no se encontró el ejecutable instalado");
+                        .restart_failed(tr("no se encontró el ejecutable instalado"));
                     self.request_redraw_all();
                 }
             },
@@ -1277,6 +1281,7 @@ impl Running {
                 self.sync_plugin_scripts();
             }
             AppCmd::SettingsChanged => {
+                apply_language(&self.profile.settings);
                 self.profile.flush_settings();
                 self.keymap = Keymap::new(&self.profile.settings.keybindings);
                 self.profile.rebuild_blocker();
@@ -1306,7 +1311,7 @@ impl Running {
                     self.servo.network_manager().clear_cache();
                 }
                 self.refresh_page_context();
-                self.shared.toast("Datos de navegación borrados");
+                self.shared.toast(tr("Datos de navegación borrados"));
             }
             AppCmd::StartAssistant { text } => {
                 let idx = self.focused_index();
@@ -1339,7 +1344,7 @@ impl Running {
                     } else {
                         let _ = p
                             .reply
-                            .send(Err("El usuario ha denegado esta acción".into()));
+                            .send(Err(tr("El usuario ha denegado esta acción").into()));
                     }
                 }
                 self.request_redraw_all();
@@ -1414,9 +1419,9 @@ impl Running {
             Ok(Err(e)) => self
                 .shared
                 .toast(&format!("No se pudo instalar la extensión: {e:#}")),
-            Err(_) => self
-                .shared
-                .toast("No se pudo instalar la extensión: el archivo está dañado"),
+            Err(_) => self.shared.toast(tr(
+                "No se pudo instalar la extensión: el archivo está dañado",
+            )),
         }
         if let Some(label) = label {
             self.profile.store_busy.retain(|l| l != label);
@@ -1506,8 +1511,10 @@ impl Running {
                 }
                 Err(e) => {
                     self.profile.store_busy.retain(|l| *l != label);
-                    self.shared
-                        .toast(&format!("No se pudo descargar la extensión: {e}"));
+                    self.shared.toast(&trf(
+                        tr("No se pudo descargar la extensión: {e}"),
+                        &[("e", &e)],
+                    ));
                     self.request_redraw_all();
                 }
             }
@@ -1606,8 +1613,9 @@ impl Running {
         reply: tokio::sync::oneshot::Sender<CommandReply>,
     ) -> Option<(tokio::sync::oneshot::Sender<CommandReply>, CommandReply)> {
         use serde_json::json;
-        let no_tab =
-            || Err::<serde_json::Value, String>("No hay ninguna pestaña con ese id".to_string());
+        let no_tab = || {
+            Err::<serde_json::Value, String>(tr("No hay ninguna pestaña con ese id").to_string())
+        };
         let res: CommandReply = match cmd {
             BrowserCommand::ListTabs => {
                 let focused = self.focused_index();
@@ -1645,7 +1653,7 @@ impl Running {
                 });
                 match r {
                     Some(id) => Ok(json!({ "tab_id": id })),
-                    None => Err("No hay ventanas abiertas".into()),
+                    None => Err(tr("No hay ventanas abiertas").into()),
                 }
             }
             BrowserCommand::CloseTab { tab_id } => match self.find_tab(Some(tab_id)) {
@@ -1682,7 +1690,7 @@ impl Running {
                         Some(u) => {
                             Ok(json!({ "url": u.as_str(), "tab_id": self.windows[wi].tabs[ti].id }))
                         }
-                        None => Err("Dirección no válida".into()),
+                        None => Err(tr("Dirección no válida").into()),
                     }
                 }
                 None => no_tab(),
@@ -1703,7 +1711,7 @@ impl Running {
                         tab.load_status = LoadStatus::Started;
                         Ok(json!({ "ok": true }))
                     }
-                    _ => Err("No se puede ir atrás".into()),
+                    _ => Err(tr("No se puede ir atrás").into()),
                 }
             }
             BrowserCommand::GoForward { tab_id } => {
@@ -1715,7 +1723,7 @@ impl Running {
                         tab.load_status = LoadStatus::Started;
                         Ok(json!({ "ok": true }))
                     }
-                    _ => Err("No se puede ir adelante".into()),
+                    _ => Err(tr("No se puede ir adelante").into()),
                 }
             }
             BrowserCommand::Reload { tab_id } => {
@@ -1758,7 +1766,7 @@ impl Running {
                             });
                             return None;
                         }
-                        None => Err("La pestaña no está cargada".into()),
+                        None => Err(tr("La pestaña no está cargada").into()),
                     }
                 }
                 None => no_tab(),
@@ -1787,7 +1795,7 @@ impl Running {
                             });
                             return None;
                         }
-                        None => Err("La pestaña no está cargada".into()),
+                        None => Err(tr("La pestaña no está cargada").into()),
                     }
                 }
                 None => no_tab(),
@@ -1845,7 +1853,7 @@ impl Running {
                     .or_else(|| active.map(|a| a.1))
                     .unwrap_or_else(|| url.clone());
                 if url.is_empty() {
-                    Err("No hay URL que guardar".into())
+                    Err(tr("No hay URL que guardar").into())
                 } else {
                     match self.profile.bookmarks.add(
                         ferrosurf_core::bookmarks::TOOLBAR_ID,
@@ -2173,6 +2181,12 @@ fn spawn_self(args: &[&str]) {
 
 /// Open a URL in the focused window (used by the MCP host for `browser_open_tab`).
 pub fn _unused(_d: Disposition) {}
+
+/// Sets the UI language from `Settings::language` (`system`, `en` or `es`).
+fn apply_language(settings: &ferrosurf_core::Settings) {
+    let lang = LangPref::parse(&settings.language).resolve();
+    ferrosurf_core::i18n::set_lang(lang);
+}
 
 #[cfg(test)]
 mod tests {

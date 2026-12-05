@@ -3,6 +3,7 @@
 
 use egui::{RichText, Ui};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::{tr, trf};
 use ferrosurf_update::{Banner, Phase};
 
 use super::{Palette, widgets};
@@ -57,7 +58,7 @@ pub fn banner(root: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) {
                             format!("FerroSurf {version} disponible"),
                         );
                         if *self_update {
-                            if widgets::accent_button(ui, "Actualizar").clicked() {
+                            if widgets::accent_button(ui, tr("Actualizar")).clicked() {
                                 env.shared.updater.start_install();
                             }
                         } else if *cargo {
@@ -73,10 +74,10 @@ pub fn banner(root: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) {
                             {
                                 ui.ctx().copy_text(command);
                             }
-                        } else if widgets::accent_button(ui, "Descargar").clicked() {
+                        } else if widgets::accent_button(ui, tr("Descargar")).clicked() {
                             open_page(cmds, &env.shared.updater.release_page());
                         }
-                        if widgets::subtle_button(ui, "Novedades").clicked() {
+                        if widgets::subtle_button(ui, tr("Novedades")).clicked() {
                             open_page(cmds, &env.shared.updater.release_page());
                         }
                     }
@@ -89,7 +90,7 @@ pub fn banner(root: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) {
                             ui.spinner();
                         }
                         if matches!(phase, Phase::Downloading { .. })
-                            && widgets::subtle_button(ui, "Cancelar").clicked()
+                            && widgets::subtle_button(ui, tr("Cancelar")).clicked()
                         {
                             env.shared.updater.cancel();
                         }
@@ -98,15 +99,23 @@ pub fn banner(root: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) {
                         label(
                             ui,
                             icon::CHECK_CIRCLE,
-                            format!("FerroSurf {version} está instalado."),
+                            trf(
+                                tr("FerroSurf {version} está instalado."),
+                                &[("version", &version)],
+                            ),
                         );
-                        if widgets::accent_button(ui, "Reiniciar para aplicar").clicked() {
+                        if widgets::accent_button(ui, tr("Reiniciar para aplicar")).clicked() {
                             cmds.push(Cmd::App(AppCmd::RestartToUpdate));
                         }
                     }
                     Banner::Failed(e) => {
-                        label(ui, icon::WARNING, format!("La actualización falló: {e}"));
-                        if widgets::subtle_button(ui, "Abrir la página de la versión").clicked() {
+                        label(
+                            ui,
+                            icon::WARNING,
+                            trf(tr("La actualización falló: {e}"), &[("e", &e)]),
+                        );
+                        if widgets::subtle_button(ui, tr("Abrir la página de la versión")).clicked()
+                        {
                             open_page(cmds, &env.shared.updater.release_page());
                         }
                     }
@@ -114,9 +123,11 @@ pub fn banner(root: &mut Ui, env: &mut Env, cmds: &mut Vec<Cmd>) {
                 if close {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let tip = match banner {
-                            Banner::Ready(_) => "Más tarde (se aplicará en el próximo arranque)",
-                            Banner::Failed(_) => "Cerrar",
-                            _ => "No volver a avisar de esta versión",
+                            Banner::Ready(_) => {
+                                tr("Más tarde (se aplicará en el próximo arranque)")
+                            }
+                            Banner::Failed(_) => tr("Cerrar"),
+                            _ => tr("No volver a avisar de esta versión"),
                         };
                         if widgets::icon_button(ui, icon::X, tip, true).clicked() {
                             env.shared.updater.dismiss();

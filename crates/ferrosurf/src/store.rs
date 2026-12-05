@@ -4,6 +4,7 @@
 //! FerroSurf detects an extension page, offers its own install button and downloads the
 //! package (`.crx` / `.xpi`) directly.
 
+use ferrosurf_core::i18n::tr;
 use std::io::Read;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -121,7 +122,7 @@ pub fn download(item: &StoreItem) -> anyhow::Result<PathBuf> {
         .limit(200 * 1024 * 1024)
         .reader()
         .read_to_end(&mut bytes)?;
-    anyhow::ensure!(!bytes.is_empty(), "la descarga está vacía");
+    anyhow::ensure!(!bytes.is_empty(), tr("la descarga está vacía"));
     let dir = std::env::temp_dir().join("ferrosurf-extensions");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{}.{}", uuid_like(), ext));
@@ -144,7 +145,7 @@ pub fn unsupported_features(
 ) -> Vec<&'static str> {
     let mut out = Vec::new();
     if raw.get("background").is_some() {
-        out.push("scripts en segundo plano");
+        out.push(tr("scripts en segundo plano"));
     }
     if raw
         .get("action")
@@ -152,14 +153,14 @@ pub fn unsupported_features(
         .or_else(|| raw.get("page_action"))
         .is_some()
     {
-        out.push("botón con ventana emergente");
+        out.push(tr("botón con ventana emergente"));
     }
     if raw
         .get("options_page")
         .or_else(|| raw.get("options_ui"))
         .is_some()
     {
-        out.push("página de opciones");
+        out.push(tr("página de opciones"));
     }
     if raw
         .get("side_panel")

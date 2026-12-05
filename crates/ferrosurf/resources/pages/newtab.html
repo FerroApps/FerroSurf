@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es" data-theme="{{THEME}}">
+<html lang="{{LANG}}" data-theme="{{THEME}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nueva pestaña</title>
+<title>{{T:Nueva pestaña}}</title>
 <style>
 :root{--accent:{{ACCENT}};--bg:#14161b;--bg2:#1c1f26;--fg:#e9eaee;--mute:#8b909c;--card:#1f232b;--card-h:#2a2f39;--line:#2d323c}
 html[data-theme="light"]{--bg:#f6f3f0;--bg2:#ffffff;--fg:#1d2026;--mute:#6b707b;--card:#ffffff;--card-h:#f0ebe6;--line:#e2dcd6}
@@ -58,11 +58,11 @@ a.b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     <input id="q" type="text" spellcheck="false" autofocus><span id="ph"></span>
     <kbd>/</kbd>
   </form>
-  <h2 id="h-top">Sitios frecuentes</h2>
+  <h2 id="h-top">{{T:Sitios frecuentes}}</h2>
   <div class="grid" id="top"></div>
-  <h2 id="h-bm">Marcadores</h2>
+  <h2 id="h-bm">{{T:Marcadores}}</h2>
   <div class="bm" id="bm"></div>
-  <div class="hint" id="aihint" style="display:{{ASSISTANT_DISPLAY}}"><span class="chip">Asistente IA &middot; Pulsa <b>Ctrl+J</b> para abrir el asistente IA</span></div>
+  <div class="hint" id="aihint" style="display:{{ASSISTANT_DISPLAY}}"><span class="chip">{{H:Asistente IA &middot; Pulsa <b>Ctrl+J</b> para abrir el asistente IA}}</span></div>
 </main>
 <script>
 const SEARCH_NAME="{{SEARCH_NAME}}",SEARCH_URL="{{SEARCH_URL}}",NAME="{{GREETING_NAME}}";
@@ -70,11 +70,11 @@ const TOP={{TOP_SITES_JSON}},BMS={{BOOKMARKS_JSON}};
 const $=id=>document.getElementById(id);
 function tick(){const d=new Date(),h=d.getHours();
  $("clock").textContent=String(h).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
- const g=h>=6&&h<13?"Buenos días":h>=13&&h<21?"Buenas tardes":"Buenas noches";
+ const g=h>=6&&h<13?"{{J:Buenos días}}":h>=13&&h<21?"{{J:Buenas tardes}}":"{{J:Buenas noches}}";
  $("greet").innerHTML="";$("greet").append(g);
  if(NAME&&NAME.indexOf("{{")!==0){const b=document.createElement("b");b.textContent=", "+NAME;$("greet").append(b)}}
 tick();setInterval(tick,10000);
-$("ph").textContent="Buscar con "+SEARCH_NAME+" o escribir una dirección";
+$("ph").textContent="{{J:Buscar con }}"+SEARCH_NAME+"{{J: o escribir una dirección}}";
 // A real placeholder is selectable on click in Servo; use an overlay label instead.
 $("q").addEventListener("input",()=>$("ph").classList.toggle("h",$("q").value.length>0));
 function looksLikeUrl(s){if(/\s/.test(s))return false;if(/^[a-z][a-z0-9+.-]*:\/\//i.test(s)||/^(about|file|data|ferrosurf):/i.test(s))return true;

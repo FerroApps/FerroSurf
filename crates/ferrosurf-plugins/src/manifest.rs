@@ -2,6 +2,7 @@
 //! and content scripts. Everything a plugin can do is declared here, so the
 //! host can show it before running any plugin code.
 
+use ferrosurf_core::i18n::{tr, trf};
 use ferrosurf_extensions::MatchPattern;
 use ferrosurf_plugin_sdk::abi::{ABI_VERSION, SettingValue};
 use serde::{Deserialize, Serialize};
@@ -61,15 +62,17 @@ impl Permission {
     /// What the permission prompt says (Spanish: user-facing).
     pub fn describe(self) -> &'static str {
         match self {
-            Self::Requests => "Bloquear o redirigir peticiones de red de las páginas",
-            Self::Tabs => "Ver la pestaña activa y sus navegaciones, y abrir pestañas",
-            Self::McpTools => "Ofrecer herramientas al asistente de IA y al servidor MCP",
-            Self::PageMessages => "Responder a mensajes de las páginas web indicadas",
-            Self::PageScripting => "Ejecutar código en las páginas que visitas",
-            Self::Network => "Conectarse a los servidores de internet indicados",
-            Self::Storage => "Guardar un pequeño almacén privado en este equipo",
-            Self::Clipboard => "Copiar texto al portapapeles cuando ejecutas uno de sus comandos",
-            Self::Notifications => "Mostrar notificaciones del sistema",
+            Self::Requests => tr("Bloquear o redirigir peticiones de red de las páginas"),
+            Self::Tabs => tr("Ver la pestaña activa y sus navegaciones, y abrir pestañas"),
+            Self::McpTools => tr("Ofrecer herramientas al asistente de IA y al servidor MCP"),
+            Self::PageMessages => tr("Responder a mensajes de las páginas web indicadas"),
+            Self::PageScripting => tr("Ejecutar código en las páginas que visitas"),
+            Self::Network => tr("Conectarse a los servidores de internet indicados"),
+            Self::Storage => tr("Guardar un pequeño almacén privado en este equipo"),
+            Self::Clipboard => {
+                tr("Copiar texto al portapapeles cuando ejecutas uno de sus comandos")
+            }
+            Self::Notifications => tr("Mostrar notificaciones del sistema"),
         }
     }
 
@@ -116,9 +119,10 @@ impl SettingSpec {
             {
                 Ok(())
             }
-            (SettingKind::Str { max_len }, SettingValue::Str(_)) => {
-                Err(format!("como máximo {max_len} caracteres"))
-            }
+            (SettingKind::Str { max_len }, SettingValue::Str(_)) => Err(trf(
+                tr("como máximo {max_len} caracteres"),
+                &[("max_len", &max_len)],
+            )),
             (SettingKind::Choice { choices }, SettingValue::Str(s)) if choices.contains(s) => {
                 Ok(())
             }

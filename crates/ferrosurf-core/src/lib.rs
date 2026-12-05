@@ -6,6 +6,7 @@
 pub mod bookmarks;
 pub mod downloads;
 pub mod history;
+pub mod i18n;
 pub mod import;
 pub mod omnibox;
 pub mod paths;
