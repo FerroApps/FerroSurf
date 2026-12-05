@@ -280,8 +280,10 @@ impl App {
 
         // Servo, configured per profile.
         let opts = Opts {
-            config_dir: Some(profile_data.paths.engine()),
-            temporary_storage: profile_data.profile.ephemeral,
+            // Cookies, HSTS, auth cache and localStorage (same file names as before, so
+            // existing profiles keep them). `None` = a temporary directory removed at exit.
+            storage_directory: (!profile_data.profile.ephemeral)
+                .then(|| profile_data.paths.engine()),
             ..Opts::default()
         };
         let mut prefs = Preferences::default();
@@ -289,7 +291,7 @@ impl App {
             prefs.user_agent = profile_data.settings.user_agent.trim().to_string();
         }
         if profile_data.settings.experimental_web_features {
-            // Off by default in Servo 0.8, but sites build on it: without it scripts that do
+            // Off by default in Servo, but sites build on it: without it scripts that do
             // `new IntersectionObserver(..)` throw and e.g. DuckDuckGo Images renders an
             // empty results grid.
             prefs.dom_intersection_observer_enabled = true;
@@ -1023,7 +1025,7 @@ impl Running {
                                 picker.submit();
                             }
                         }
-                        EmbedderControl::InputMethod(_) => {}
+                        EmbedderControl::InputMethod(_) | EmbedderControl::Tooltip(_) => {}
                         EmbedderControl::SimpleDialog(servo::SimpleDialog::Prompt(prompt))
                             if prompt.message().starts_with(crate::bridge::PREFIX) =>
                         {

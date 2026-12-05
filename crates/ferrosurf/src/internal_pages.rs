@@ -118,7 +118,10 @@ pub fn render_newtab(ctx: &PageContext) -> String {
 pub fn render_about(ctx: &PageContext) -> String {
     common(&localize(ABOUT), ctx)
         .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
-        .replace("{{ENGINE}}", "Servo 0.8")
+        .replace(
+            "{{ENGINE}}",
+            concat!("Servo (main @ ", env!("FERROSURF_SERVO_REV"), ")"),
+        )
         .replace(
             "{{PLATFORM}}",
             &format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),

@@ -7,6 +7,9 @@ on:
     branches: [main, development]
   pull_request:
     branches: [main, development]
+  # Manual runs, and the Servo bump workflow: its GITHUB_TOKEN pushes/PRs do not trigger
+  # `push`/`pull_request`, but a workflow_dispatch from it does (see servo-bump.yml).
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
