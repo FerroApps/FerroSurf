@@ -29,6 +29,71 @@ pub fn host_key(url: &str) -> Option<String> {
         .then_some(host)
 }
 
+/// Size, in points, favicons are drawn at in the chrome (tab strip, bookmarks, lists).
+pub const ICON_POINTS: f32 = 16.0;
+
+/// Largest edge kept in the disk cache: enough for [`ICON_POINTS`] at 4x scale.
+const CACHE_PX: u32 = 64;
+
+/// Texture options for favicons: linear filtering plus mipmaps, so an icon that is still
+/// larger than its on-screen rect (the scale changed, a list draws it smaller) is minified
+/// smoothly instead of skipping texels.
+pub const TEXTURE_OPTIONS: egui::TextureOptions =
+    egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear));
+
+/// Device-pixel edge a favicon is drawn at for this scale factor.
+pub fn target_px(pixels_per_point: f32) -> u32 {
+    (ICON_POINTS * pixels_per_point.max(1.0)).ceil() as u32
+}
+
+/// Downscale `img` so its larger side is `max_px`, keeping the aspect ratio. Icons that are
+/// already small enough are returned untouched (never upscaled: the GPU does that as well
+/// as any CPU filter). The resize runs on premultiplied alpha, otherwise the colour of
+/// transparent pixels (usually black) bleeds into the edges as a dark halo.
+pub fn fit_icon(img: image::RgbaImage, max_px: u32) -> image::RgbaImage {
+    let (w, h) = img.dimensions();
+    let max_px = max_px.max(1);
+    if w <= max_px && h <= max_px {
+        return img;
+    }
+    let scale = max_px as f32 / w.max(h) as f32;
+    let nw = ((w as f32 * scale).round() as u32).clamp(1, max_px);
+    let nh = ((h as f32 * scale).round() as u32).clamp(1, max_px);
+    let mut pre = img;
+    for p in pre.pixels_mut() {
+        let a = p[3] as u16;
+        for c in p.0.iter_mut().take(3) {
+            *c = ((*c as u16 * a + 127) / 255) as u8;
+        }
+    }
+    let mut out = image::imageops::resize(&pre, nw, nh, image::imageops::FilterType::Lanczos3);
+    for p in out.pixels_mut() {
+        let a = p[3] as u16;
+        for c in p.0.iter_mut().take(3) {
+            *c = if a == 0 {
+                0
+            } else {
+                ((*c as u16 * 255 + a / 2) / a).min(255) as u8
+            };
+        }
+    }
+    out
+}
+
+/// Upload a favicon as a texture sized for this context's scale factor.
+pub fn load_texture(
+    ctx: &egui::Context,
+    name: impl Into<String>,
+    img: image::RgbaImage,
+) -> egui::TextureHandle {
+    let img = fit_icon(img, target_px(ctx.pixels_per_point()));
+    let ci = egui::ColorImage::from_rgba_unmultiplied(
+        [img.width() as usize, img.height() as usize],
+        img.as_raw(),
+    );
+    ctx.load_texture(name, ci, TEXTURE_OPTIONS)
+}
+
 #[derive(Default)]
 struct Inner {
     /// Hosts whose fetch is in flight.
@@ -81,11 +146,7 @@ impl FaviconStore {
         let Some(img) = image::RgbaImage::from_raw(width, height, rgba.to_vec()) else {
             return;
         };
-        let img = if width > 64 || height > 64 {
-            image::imageops::resize(&img, 64, 64, image::imageops::FilterType::Triangle)
-        } else {
-            img
-        };
+        let img = fit_icon(img, CACHE_PX);
         if img
             .save_with_format(self.path_for_host(&host), image::ImageFormat::Png)
             .is_ok()
@@ -163,12 +224,7 @@ fn fetch_icon(host: &str) -> Option<image::RgbaImage> {
             continue;
         };
         if let Ok(img) = image::load_from_memory(&bytes) {
-            let img = img.to_rgba8();
-            return Some(if img.width() > 64 {
-                image::imageops::resize(&img, 64, 64, image::imageops::FilterType::Triangle)
-            } else {
-                img
-            });
+            return Some(fit_icon(img.to_rgba8(), CACHE_PX));
         }
     }
     None
@@ -199,14 +255,7 @@ pub fn texture(
     let tex = std::fs::read(store.path_for_host(&host))
         .ok()
         .and_then(|b| image::load_from_memory(&b).ok())
-        .map(|img| {
-            let img = img.to_rgba8();
-            let ci = egui::ColorImage::from_rgba_unmultiplied(
-                [img.width() as usize, img.height() as usize],
-                img.as_raw(),
-            );
-            ctx.load_texture(format!("fav-{host}"), ci, egui::TextureOptions::LINEAR)
-        });
+        .map(|img| load_texture(ctx, format!("fav-{host}"), img.to_rgba8()));
     if tex.is_none() {
         store.ensure(url);
     }
@@ -229,6 +278,62 @@ mod tests {
             host_key("http://127.0.0.1:8099/").as_deref(),
             Some("127.0.0.1")
         );
+    }
+
+    #[test]
+    fn target_follows_the_scale_factor() {
+        assert_eq!(target_px(1.0), 16);
+        assert_eq!(target_px(1.25), 20);
+        assert_eq!(target_px(2.0), 32);
+        // Below 1x the texture keeps at least the logical size.
+        assert_eq!(target_px(0.5), 16);
+    }
+
+    #[test]
+    fn small_icons_are_never_upscaled() {
+        let img = image::RgbaImage::from_pixel(16, 16, image::Rgba([1, 2, 3, 255]));
+        let out = fit_icon(img.clone(), 32);
+        assert_eq!(out, img);
+    }
+
+    #[test]
+    fn large_icons_shrink_to_the_device_size_keeping_aspect() {
+        // Servo rasterizes SVG favicons at 250x250.
+        let svg = image::RgbaImage::from_pixel(250, 250, image::Rgba([9, 9, 9, 255]));
+        assert_eq!(fit_icon(svg, 32).dimensions(), (32, 32));
+        let wide = image::RgbaImage::from_pixel(64, 32, image::Rgba([9, 9, 9, 255]));
+        assert_eq!(fit_icon(wide, 32).dimensions(), (32, 16));
+    }
+
+    #[test]
+    fn downscaling_leaves_no_dark_halo() {
+        // A white disc-ish square on a transparent (black) background: edge pixels must
+        // stay white, only their alpha may drop.
+        let mut img = image::RgbaImage::from_pixel(64, 64, image::Rgba([0, 0, 0, 0]));
+        for y in 16..48 {
+            for x in 16..48 {
+                img.put_pixel(x, y, image::Rgba([255, 255, 255, 255]));
+            }
+        }
+        let out = fit_icon(img, 16);
+        for p in out.pixels().filter(|p| p[3] > 32) {
+            assert!(p[0] > 230 && p[1] > 230 && p[2] > 230, "dark fringe: {p:?}");
+        }
+    }
+
+    #[test]
+    fn cache_keeps_aspect_and_caps_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = FaviconStore::new(dir.path().to_path_buf(), None);
+        store.store_rgba(
+            "https://example.com/",
+            250,
+            125,
+            &vec![200u8; 250 * 125 * 4],
+        );
+        let png = store.png_for_url("https://example.com/").unwrap();
+        let img = image::load_from_memory(&png).unwrap();
+        assert_eq!((img.width(), img.height()), (64, 32));
     }
 
     #[test]

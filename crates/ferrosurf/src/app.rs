@@ -893,28 +893,24 @@ impl Running {
             }
             EngineEvent::Favicon(wv) => {
                 if let Some((wi, ti)) = self.find_webview(&wv) {
-                    let tex = wv.favicon().and_then(|img| favicon_image(&img)).map(|ci| {
-                        self.windows[wi].egui_ctx.load_texture(
-                            format!("favicon-{}", self.windows[wi].tabs[ti].id),
-                            ci,
-                            egui::TextureOptions::LINEAR,
-                        )
-                    });
-                    if let (Some(img), Some(u)) =
-                        (wv.favicon().and_then(|i| favicon_image(&i)), wv.url())
-                    {
-                        let bytes: Vec<u8> = img
-                            .pixels
-                            .iter()
-                            .flat_map(|c| c.to_srgba_unmultiplied())
-                            .collect();
+                    let img = wv.favicon().and_then(|img| favicon_image(&img));
+                    if let (Some(img), Some(u)) = (&img, wv.url()) {
                         self.profile.favicons.store_rgba(
                             u.as_str(),
-                            img.size[0] as u32,
-                            img.size[1] as u32,
-                            &bytes,
+                            img.width(),
+                            img.height(),
+                            img.as_raw(),
                         );
                     }
+                    // Uploaded at device-pixel size: SVG icons come rasterized at 250 px
+                    // and must not be minified by the GPU without mipmaps (aliasing).
+                    let tex = img.map(|img| {
+                        crate::favicons::load_texture(
+                            &self.windows[wi].egui_ctx,
+                            format!("favicon-{}", self.windows[wi].tabs[ti].id),
+                            img,
+                        )
+                    });
                     self.windows[wi].tabs[ti].favicon = tex;
                     self.windows[wi].window.request_redraw();
                 }
@@ -2028,10 +2024,10 @@ impl ApplicationHandler<AppEvent> for App {
     }
 }
 
-fn favicon_image(img: &servo::Image) -> Option<egui::ColorImage> {
+fn favicon_image(img: &servo::Image) -> Option<image::RgbaImage> {
     let (w, h) = (img.width as usize, img.height as usize);
     let data = img.data();
-    let rgba: Vec<u8> = match img.format {
+    let mut rgba: Vec<u8> = match img.format {
         servo::PixelFormat::RGBA8 => data.to_vec(),
         servo::PixelFormat::BGRA8 => data
             .as_chunks::<4>()
@@ -2056,10 +2052,8 @@ fn favicon_image(img: &servo::Image) -> Option<egui::ColorImage> {
     if rgba.len() < w * h * 4 || w == 0 || h == 0 {
         return None;
     }
-    Some(egui::ColorImage::from_rgba_unmultiplied(
-        [w, h],
-        &rgba[..w * h * 4],
-    ))
+    rgba.truncate(w * h * 4);
+    image::RgbaImage::from_raw(w as u32, h as u32, rgba)
 }
 
 fn resource_type(destination: &str, main_frame: bool) -> ResourceType {
