@@ -2022,7 +2022,17 @@ impl ApplicationHandler<AppEvent> for App {
         // Shut Servo down while the display connection is still alive (windows and their
         // clipboards were destroyed in `quit`). Dropping it later, or not at all, crashes
         // in SpiderMonkey / Wayland destructors at process exit.
+        // Servo waits for every script thread without a timeout (a page stuck in a sync XHR
+        // kept the process alive forever): everything of ours is saved by now, so bound it.
+        let restart = self.restart.clone();
+        let watchdog =
+            crate::shutdown::Watchdog::arm(crate::shutdown::ENGINE_SHUTDOWN_DEADLINE, move || {
+                crate::shutdown::force_exit(restart)
+            });
+        let started = Instant::now();
         drop(self.state.take());
+        drop(watchdog);
+        log::debug!("Servo shut down in {:?}", started.elapsed());
     }
 }
 

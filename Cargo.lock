@@ -2305,6 +2305,7 @@ dependencies = [
  "http",
  "image",
  "keyboard-types",
+ "libc",
  "log",
  "parking_lot",
  "rfd",
@@ -2317,6 +2318,7 @@ dependencies = [
  "tokio",
  "ureq",
  "url",
+ "windows-sys 0.61.2",
  "winit",
  "winresource",
 ]

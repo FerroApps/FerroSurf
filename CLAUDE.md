@@ -80,3 +80,11 @@ Linux users run `install.sh` (`curl ... | sh`; `-s -- --uninstall`); test it wit
   (default on, applied in `app.rs` when Servo is built) turns on IntersectionObserver; check the
   prefs before blaming the blocker. `blocker::tests::builtin_list_allows_duckduckgo_images` guards
   the blocker side; never fake another browser's UA to work around engine gaps.
+- Quit (`App::quit` + `App::exiting`, `src/shutdown.rs`): our state (session, settings, history, MCP
+  marker) is saved and the windows destroyed first (window gone in < 100 ms); then Servo is dropped,
+  which flushes cookies/HSTS but waits for every script thread WITHOUT a timeout (a page in a sync
+  XHR to a dead server hung the process forever). A `Watchdog` bounds that to
+  `ENGINE_SHUTDOWN_DEADLINE` and then `_exit`s / `TerminateProcess`es (never `process::exit`:
+  SpiderMonkey's static destructors crash with Servo threads alive), starting a pending update
+  restart first. Never add unbounded work after the windows close. Test:
+  `xvfb-run -a cargo test -p ferrosurf --test quit_deadline` (skips without a display).
