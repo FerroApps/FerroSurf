@@ -321,11 +321,7 @@ impl BrowserWindow {
             .user_content_manager(env.ucm.clone())
             .build();
         webview.resize(size);
-        webview.notify_theme_change(if env.profile.settings.appearance.web_dark_mode {
-            servo::Theme::Dark
-        } else {
-            servo::Theme::Light
-        });
+        webview.notify_theme_change(web_theme(&env.profile.settings));
         self.sidebar = Some(SidebarView {
             panel_id: panel.id,
             webview,
@@ -466,12 +462,37 @@ impl BrowserWindow {
 
     fn configure_webview(&self, env: &Env, webview: &WebView) {
         webview.resize(self.content_size());
-        let web_dark = env.profile.settings.appearance.web_dark_mode;
-        webview.notify_theme_change(if web_dark {
-            servo::Theme::Dark
-        } else {
-            servo::Theme::Light
-        });
+        webview.notify_theme_change(web_theme(&env.profile.settings));
+        self.publish_screen_geometry(env, Some(webview.id()));
+    }
+
+    /// Tell the delegate which screen / window geometry this window's webviews report to
+    /// pages (`screen.width`, `outerWidth`, `screenX`...). `extra` covers a webview being
+    /// set up that is not stored in a tab yet.
+    fn publish_screen_geometry(&self, env: &Env, extra: Option<servo::WebViewId>) {
+        let geometry = screen_geometry(
+            self.window.current_monitor().map(|m| m.size()),
+            self.window.outer_position().ok(),
+            self.window.outer_size(),
+        );
+        let ids = self
+            .tabs
+            .iter()
+            .filter_map(|t| t.webview.as_ref().map(|w| w.id()))
+            .chain(self.sidebar.iter().map(|sb| sb.webview.id()))
+            .chain(extra);
+        env.delegate.set_screen_geometry(ids, geometry);
+    }
+
+    /// Re-send the `prefers-color-scheme` theme to every live webview of this window (tabs
+    /// and the sidebar panel). Called when the settings change: without it, toggling "dark
+    /// mode on web pages" only reached webviews created afterwards.
+    pub fn apply_web_theme(&self, env: &Env) {
+        let theme = web_theme(&env.profile.settings);
+        let tabs = self.tabs.iter().filter_map(|t| t.webview.as_ref());
+        for webview in tabs.chain(self.sidebar.iter().map(|sb| &sb.webview)) {
+            webview.notify_theme_change(theme);
+        }
     }
 
     pub fn ensure_awake(&mut self, env: &Env, idx: usize) {
@@ -618,6 +639,9 @@ impl BrowserWindow {
                 });
         }
         self.controls.retain(|(t, _)| *t != tab.id);
+        if let Some(w) = &tab.webview {
+            env.delegate.forget_screen_geometry(w.id());
+        }
         drop(tab); // dropping the WebView closes it
         if self.tabs.is_empty() {
             env.app_cmds.push(AppCmd::CloseWindow(self.id()));
@@ -1134,14 +1158,17 @@ impl BrowserWindow {
             WindowEvent::ModifiersChanged(m) => self.modifiers = m.state(),
             WindowEvent::Resized(size) => {
                 self.rendering_context.resize(*size);
+                self.publish_screen_geometry(env, None);
                 self.needs_redraw = true;
             }
+            WindowEvent::Moved(_) => self.publish_screen_geometry(env, None),
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 for tab in &self.tabs {
                     if let Some(w) = &tab.webview {
                         w.set_hidpi_scale_factor(Scale::new(*scale_factor as f32));
                     }
                 }
+                self.publish_screen_geometry(env, None);
                 self.needs_redraw = true;
             }
             WindowEvent::ThemeChanged(_) => {
@@ -1433,6 +1460,40 @@ pub fn interpret_input(env: &Env, input: &str) -> Option<Url> {
     Some(url)
 }
 
+/// Screen geometry for pages, in device pixels. winit has no work-area API, so the
+/// available size is the whole monitor; without a known monitor (some Wayland setups) the
+/// window's own size stands in, which is still better than the 0x0 Servo reports by default.
+pub fn screen_geometry(
+    monitor: Option<PhysicalSize<u32>>,
+    outer_position: Option<PhysicalPosition<i32>>,
+    outer_size: PhysicalSize<u32>,
+) -> servo::ScreenGeometry {
+    let to_i32 = |v: u32| i32::try_from(v).unwrap_or(i32::MAX);
+    let outer = servo::DeviceIntSize::new(to_i32(outer_size.width), to_i32(outer_size.height));
+    let screen = monitor
+        .filter(|m| m.width > 0 && m.height > 0)
+        .map(|m| servo::DeviceIntSize::new(to_i32(m.width), to_i32(m.height)))
+        .unwrap_or(outer);
+    let pos = outer_position.unwrap_or(PhysicalPosition::new(0, 0));
+    servo::ScreenGeometry {
+        size: screen,
+        available_size: screen,
+        window_rect: servo::DeviceIntRect::from_origin_and_size(
+            servo::DeviceIntPoint::new(pos.x, pos.y),
+            outer,
+        ),
+    }
+}
+
+/// The `prefers-color-scheme` theme web pages should see for these settings.
+pub fn web_theme(settings: &ferrosurf_core::settings::Settings) -> servo::Theme {
+    if settings.appearance.web_dark_mode {
+        servo::Theme::Dark
+    } else {
+        servo::Theme::Light
+    }
+}
+
 pub fn next_zoom(current: f32, up: bool) -> f32 {
     const STEPS: &[f32] = &[
         0.3, 0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0,
@@ -1491,3 +1552,40 @@ fn load_window_icon() -> Option<winit::window::Icon> {
 }
 
 pub type WakeFn = Arc<dyn Fn() + Send + Sync>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screen_geometry_is_never_empty() {
+        let g = screen_geometry(
+            Some(PhysicalSize::new(2560, 1440)),
+            Some(PhysicalPosition::new(100, 50)),
+            PhysicalSize::new(1280, 800),
+        );
+        assert_eq!((g.size.width, g.size.height), (2560, 1440));
+        assert_eq!(g.available_size, g.size);
+        assert_eq!((g.window_rect.min.x, g.window_rect.min.y), (100, 50));
+        assert_eq!((g.window_rect.width(), g.window_rect.height()), (1280, 800));
+
+        // Unknown monitor / position (Wayland): fall back to the window, never 0x0.
+        let g = screen_geometry(None, None, PhysicalSize::new(1280, 800));
+        assert_eq!((g.size.width, g.size.height), (1280, 800));
+        assert_eq!((g.window_rect.min.x, g.window_rect.min.y), (0, 0));
+        let g = screen_geometry(
+            Some(PhysicalSize::new(0, 0)),
+            None,
+            PhysicalSize::new(800, 600),
+        );
+        assert_eq!((g.size.width, g.size.height), (800, 600));
+    }
+
+    #[test]
+    fn web_theme_follows_the_dark_mode_setting() {
+        let mut settings = ferrosurf_core::settings::Settings::default();
+        assert_eq!(web_theme(&settings), servo::Theme::Light);
+        settings.appearance.web_dark_mode = true;
+        assert_eq!(web_theme(&settings), servo::Theme::Dark);
+    }
+}
