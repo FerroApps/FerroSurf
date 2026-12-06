@@ -108,9 +108,18 @@ jobs:
       - name: Install Servo prerequisites
         shell: pwsh
         run: ./.github/scripts/install-windows-deps.ps1
+      # Servo's git checkout holds WPT files whose paths pass Windows' 260
+      # character limit ("path too long" from cargo's libgit2 checkout).
+      - name: Allow long paths in git
+        shell: pwsh
+        run: |
+          git config --system core.longpaths true
+          git config --global core.longpaths true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build release binary
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
         run: cargo build --release --locked -p ferrosurf
       - name: Package
         shell: pwsh
