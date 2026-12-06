@@ -9,7 +9,7 @@ Windows · Linux · MCP integrado</p>
 
 ---
 
-FerroSurf es la interfaz ("chrome") completa de un navegador construida alrededor de Servo 0.8:
+FerroSurf es la interfaz ("chrome") completa de un navegador construida alrededor de Servo (rama `main`, ver abajo):
 pestañas, perfiles, marcadores, historial, descargas, extensiones, bloqueador de rastreadores,
 asistente IA y **soporte nativo del Model Context Protocol (MCP)** tanto como servidor (los
 agentes de IA pueden manejar el navegador) como cliente (el asistente puede usar tus servidores MCP).
@@ -102,6 +102,13 @@ cargo build --release -p ferrosurf
 
 La primera compilación tarda (Servo + SpiderMonkey). Las siguientes son incrementales.
 
+**Servo desde git.** FerroSurf no usa las versiones de crates.io: `crates/ferrosurf/Cargo.toml` fija
+`servo` a un commit de [servo/servo](https://github.com/servo/servo) `main` (`rev = "…"`), para
+recibir correcciones del motor sin esperar a una publicación. Para subirlo a mano:
+`.github/scripts/servo-bump.sh` (último `main`) o `.github/scripts/servo-bump.sh <sha>`. El workflow
+`servo-bump.yml` lo hace cada semana y abre un PR desde `chore/servo-bump`. Detalles en
+[docs/servo.md](docs/servo.md).
+
 ## Uso
 
 ```bash
@@ -168,6 +175,12 @@ crates/
   en un runtime Tokio y se comunican con la UI por canales + `EventLoopProxy`.
 - **Páginas internas:** `ferro://newtab`, `ferro://about`, `ferro://error` se sirven con un
   `ProtocolHandler` propio; `ferro-extension://<id>/` sirve recursos de extensiones.
+
+## Idioma
+
+La interfaz está en español e inglés. Por defecto sigue el idioma del sistema (`LANG`);
+puedes elegirlo en **Ajustes → Apariencia → Idioma**. Para añadir o corregir textos, ver
+la sección de i18n en `CLAUDE.md` (el catálogo inglés está en `crates/ferrosurf-core/src/i18n/en.rs`).
 
 ## Datos
 

@@ -1,5 +1,6 @@
 //! Library side panel: bookmarks, history and downloads.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -129,9 +130,9 @@ fn header(
         let (rect, _) = ui.allocate_exact_size(vec2(seg_w, h), Sense::hover());
         ui.painter().rect_filled(rect, 9, pal.field);
         let tabs = [
-            (LibraryTab::Bookmarks, "Marcadores"),
-            (LibraryTab::History, "Historial"),
-            (LibraryTab::Downloads, "Descargas"),
+            (LibraryTab::Bookmarks, tr("Marcadores")),
+            (LibraryTab::History, tr("Historial")),
+            (LibraryTab::Downloads, tr("Descargas")),
         ];
         let sw = (rect.width() - 4.0) / tabs.len() as f32;
         for (i, (t, label)) in tabs.iter().enumerate() {
@@ -164,15 +165,15 @@ fn header(
                 w.chrome.library = Some(*t);
             }
         }
-        if widgets::icon_button(ui, icon::X, "Cerrar panel", true).clicked() {
+        if widgets::icon_button(ui, icon::X, tr("Cerrar panel"), true).clicked() {
             w.chrome.library = None;
         }
     });
     ui.add_space(6.0);
     let hint = match tab {
-        LibraryTab::Bookmarks => "Buscar en marcadores",
-        LibraryTab::History => "Buscar en el historial",
-        LibraryTab::Downloads => "Buscar en descargas",
+        LibraryTab::Bookmarks => tr("Buscar en marcadores"),
+        LibraryTab::History => tr("Buscar en el historial"),
+        LibraryTab::Downloads => tr("Buscar en descargas"),
     };
     ui.horizontal(|ui| {
         let clear_w = if st.search.is_empty() {
@@ -187,7 +188,7 @@ fn header(
                 .margin(vec2(10.0, 7.0)),
         );
         if !st.search.is_empty()
-            && widgets::icon_button(ui, icon::X, "Borrar búsqueda", true).clicked()
+            && widgets::icon_button(ui, icon::X, tr("Borrar búsqueda"), true).clicked()
         {
             st.search.clear();
         }
@@ -321,8 +322,8 @@ enum Zone {
 
 fn root_title(id: BookmarkId, title: &str) -> String {
     match id {
-        TOOLBAR_ID => "Barra de marcadores".into(),
-        OTHER_ID => "Otros marcadores".into(),
+        TOOLBAR_ID => tr("Barra de marcadores").into(),
+        OTHER_ID => tr("Otros marcadores").into(),
         _ => title.to_string(),
     }
 }
@@ -352,8 +353,8 @@ fn bookmarks_view(
     let mut ops: Vec<Op> = Vec::new();
 
     ui.horizontal_wrapped(|ui| {
-        if widgets::subtle_button(ui, &format!("{}  Carpeta", icon::PLUS))
-            .on_hover_text("Nueva carpeta")
+        if widgets::subtle_button(ui, &format!("{}  {}", icon::PLUS, tr("Carpeta")))
+            .on_hover_text(tr("Nueva carpeta"))
             .clicked()
         {
             let parent = st
@@ -370,7 +371,7 @@ fn bookmarks_view(
         ui.add_enabled_ui(current.is_some(), |ui| {
             if widgets::subtle_button(
                 ui,
-                &format!("{}  Añadir página actual", icon::BOOKMARK_SIMPLE),
+                &format!("{}  {}", icon::BOOKMARK_SIMPLE, tr("Añadir página actual")),
             )
             .clicked()
                 && let Some((url, title)) = &current
@@ -390,7 +391,11 @@ fn bookmarks_view(
                 ui.close();
             }
             if ui
-                .button(format!("{}  Exportar a HTML…", icon::UPLOAD_SIMPLE))
+                .button(format!(
+                    "{}  {}",
+                    icon::UPLOAD_SIMPLE,
+                    tr("Exportar a HTML…")
+                ))
                 .clicked()
             {
                 ops.push(Op::Export);
@@ -419,8 +424,11 @@ fn bookmarks_view(
                             ui,
                             pal,
                             icon::MAGNIFYING_GLASS,
-                            "Sin resultados",
-                            &format!("Ningún marcador coincide con «{query}»."),
+                            tr("Sin resultados"),
+                            &trf(
+                                tr("Ningún marcador coincide con «{query}»."),
+                                &[("query", &query)],
+                            ),
                         );
                     }
                     for (_, b) in hits {
@@ -433,8 +441,8 @@ fn bookmarks_view(
                         ui,
                         pal,
                         icon::BOOKMARK_SIMPLE,
-                        "Aún no hay marcadores",
-                        "Pulsa «Añadir página actual» o importa un archivo HTML.",
+                        tr("Aún no hay marcadores"),
+                        tr("Pulsa «Añadir página actual» o importa un archivo HTML."),
                     );
                 } else {
                     for root in tree.bm.roots() {
@@ -473,7 +481,7 @@ fn node(
                     ui.painter().text(
                         Pos2::new(x, rect.center().y),
                         egui::Align2::LEFT_CENTER,
-                        "Carpeta vacía",
+                        tr("Carpeta vacía"),
                         FontId::proportional(12.0),
                         t.pal.text_dim.gamma_multiply(0.8),
                     );
@@ -716,7 +724,11 @@ fn folder_row(
             ui.close();
         }
         if ui
-            .button(format!("{}  Nueva carpeta", icon::FOLDER_SIMPLE_PLUS))
+            .button(format!(
+                "{}  {}",
+                icon::FOLDER_SIMPLE_PLUS,
+                tr("Nueva carpeta")
+            ))
             .clicked()
         {
             t.ops.push(Op::NewFolder(id));
@@ -830,23 +842,26 @@ fn bookmark_row(
             });
             ui.close();
         }
-        ui.menu_button(format!("{}  Mover a carpeta", icon::FOLDER), |ui| {
-            for (fid, path) in &t.folders {
-                let path = if is_root(*fid) {
-                    root_title(*fid, path)
-                } else {
-                    path.clone()
-                };
-                if ui.button(path).clicked() {
-                    t.ops.push(Op::Move {
-                        id: b.id,
-                        parent: *fid,
-                        index: None,
-                    });
-                    ui.close();
+        ui.menu_button(
+            format!("{}  {}", icon::FOLDER, tr("Mover a carpeta")),
+            |ui| {
+                for (fid, path) in &t.folders {
+                    let path = if is_root(*fid) {
+                        root_title(*fid, path)
+                    } else {
+                        path.clone()
+                    };
+                    if ui.button(path).clicked() {
+                        t.ops.push(Op::Move {
+                            id: b.id,
+                            parent: *fid,
+                            index: None,
+                        });
+                        ui.close();
+                    }
                 }
-            }
-        });
+            },
+        );
         if ui
             .button(format!("{}  Copiar enlace", icon::LINK_SIMPLE))
             .clicked()
@@ -886,7 +901,7 @@ fn bookmark_editor(ui: &mut Ui, indent: f32, t: &mut Tree, st: &mut LibraryState
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let mut enter = false;
-            ui.label(RichText::new("Título").small().color(pal.text_dim));
+            ui.label(RichText::new(tr("Título")).small().color(pal.text_dim));
             let r = ui.add(egui::TextEdit::singleline(&mut ed.title).desired_width(f32::INFINITY));
             if ed.focus {
                 r.request_focus();
@@ -899,7 +914,7 @@ fn bookmark_editor(ui: &mut Ui, indent: f32, t: &mut Tree, st: &mut LibraryState
             enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(2.0);
             ui.label(
-                RichText::new("Etiquetas (separadas por comas)")
+                RichText::new(tr("Etiquetas (separadas por comas)"))
                     .small()
                     .color(pal.text_dim),
             );
@@ -907,10 +922,10 @@ fn bookmark_editor(ui: &mut Ui, indent: f32, t: &mut Tree, st: &mut LibraryState
             enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if widgets::accent_button(ui, "Guardar").clicked() || enter {
+                if widgets::accent_button(ui, tr("Guardar")).clicked() || enter {
                     save = true;
                 }
-                if widgets::subtle_button(ui, "Cancelar").clicked() {
+                if widgets::subtle_button(ui, tr("Cancelar")).clicked() {
                     cancel = true;
                 }
             });
@@ -969,7 +984,7 @@ fn apply_ops(ops: Vec<Op>, env: &mut Env, cmds: &mut Vec<Cmd>, st: &mut LibraryS
                     collect_urls(n, &mut urls);
                 }
                 if urls.is_empty() {
-                    env.shared.toast("La carpeta no contiene marcadores");
+                    env.shared.toast(tr("La carpeta no contiene marcadores"));
                 }
                 for (i, u) in urls.iter().enumerate() {
                     let d = if i == 0 {
@@ -984,11 +999,13 @@ fn apply_ops(ops: Vec<Op>, env: &mut Env, cmds: &mut Vec<Cmd>, st: &mut LibraryS
                 let folder = env.profile.bookmarks.get(id).is_some_and(|n| n.is_folder());
                 match env.profile.bookmarks.remove(id) {
                     Ok(_) => env.shared.toast(if folder {
-                        "Carpeta eliminada"
+                        tr("Carpeta eliminada")
                     } else {
-                        "Marcador eliminado"
+                        tr("Marcador eliminado")
                     }),
-                    Err(e) => env.shared.toast(&format!("No se pudo eliminar: {e}")),
+                    Err(e) => env
+                        .shared
+                        .toast(&trf(tr("No se pudo eliminar: {e}"), &[("e", &e)])),
                 }
             }
             Op::Move { id, parent, index } => {
@@ -1008,20 +1025,26 @@ fn apply_ops(ops: Vec<Op>, env: &mut Env, cmds: &mut Vec<Cmd>, st: &mut LibraryS
                     Ok(()) => {
                         st.collapsed.remove(&parent);
                     }
-                    Err(e) => env.shared.toast(&format!("No se pudo mover: {e}")),
+                    Err(e) => env
+                        .shared
+                        .toast(&trf(tr("No se pudo mover: {e}"), &[("e", &e)])),
                 }
             }
             Op::NewFolder(parent) => {
-                match env.profile.bookmarks.add_folder(parent, "Nueva carpeta") {
+                match env
+                    .profile
+                    .bookmarks
+                    .add_folder(parent, tr("Nueva carpeta"))
+                {
                     Ok(fid) => {
                         st.collapsed.remove(&parent);
-                        st.renaming = Some((fid, "Nueva carpeta".into()));
+                        st.renaming = Some((fid, tr("Nueva carpeta").into()));
                         st.rename_focus = true;
                         st.selected_folder = Some(fid);
                     }
                     Err(e) => env
                         .shared
-                        .toast(&format!("No se pudo crear la carpeta: {e}")),
+                        .toast(&trf(tr("No se pudo crear la carpeta: {e}"), &[("e", &e)])),
                 }
             }
             Op::SaveEdit {
@@ -1031,9 +1054,10 @@ fn apply_ops(ops: Vec<Op>, env: &mut Env, cmds: &mut Vec<Cmd>, st: &mut LibraryS
                 tags,
             } => {
                 if url.is_empty() {
-                    env.shared.toast("La URL no puede estar vacía");
+                    env.shared.toast(tr("La URL no puede estar vacía"));
                 } else if let Err(e) = env.profile.bookmarks.update(id, &title, &url, tags) {
-                    env.shared.toast(&format!("No se pudo guardar: {e}"));
+                    env.shared
+                        .toast(&trf(tr("No se pudo guardar: {e}"), &[("e", &e)]));
                 }
             }
             Op::Rename { id, title } => {
@@ -1041,12 +1065,13 @@ fn apply_ops(ops: Vec<Op>, env: &mut Env, cmds: &mut Vec<Cmd>, st: &mut LibraryS
                 if !title.is_empty()
                     && let Err(e) = env.profile.bookmarks.rename(id, title)
                 {
-                    env.shared.toast(&format!("No se pudo renombrar: {e}"));
+                    env.shared
+                        .toast(&trf(tr("No se pudo renombrar: {e}"), &[("e", &e)]));
                 }
             }
             Op::AddCurrent { title, url } => {
                 if env.profile.bookmarks.is_bookmarked(&url) {
-                    env.shared.toast("Esta página ya está en marcadores");
+                    env.shared.toast(tr("Esta página ya está en marcadores"));
                     continue;
                 }
                 let parent = st
@@ -1068,36 +1093,46 @@ fn apply_ops(ops: Vec<Op>, env: &mut Env, cmds: &mut Vec<Cmd>, st: &mut LibraryS
                             tags: String::new(),
                             focus: true,
                         });
-                        env.shared.toast("Página añadida a marcadores");
+                        env.shared.toast(tr("Página añadida a marcadores"));
                     }
-                    Err(e) => env.shared.toast(&format!("No se pudo añadir: {e}")),
+                    Err(e) => env
+                        .shared
+                        .toast(&trf(tr("No se pudo añadir: {e}"), &[("e", &e)])),
                 }
             }
             Op::Import => {
                 let picked = rfd::FileDialog::new()
-                    .add_filter("Marcadores HTML", &["html", "htm"])
+                    .add_filter(tr("Marcadores HTML"), &["html", "htm"])
                     .pick_file();
                 if let Some(path) = picked {
                     match std::fs::read_to_string(&path) {
-                        Ok(html) => match env.profile.bookmarks.import_html(&html, "Importados") {
-                            Ok(n) => env.shared.toast(&format!("{n} marcadores importados")),
-                            Err(e) => env.shared.toast(&format!("No se pudo importar: {e}")),
-                        },
+                        Ok(html) => {
+                            match env.profile.bookmarks.import_html(&html, tr("Importados")) {
+                                Ok(n) => env
+                                    .shared
+                                    .toast(&trf(tr("{n} marcadores importados"), &[("n", &n)])),
+                                Err(e) => env
+                                    .shared
+                                    .toast(&trf(tr("No se pudo importar: {e}"), &[("e", &e)])),
+                            }
+                        }
                         Err(e) => env
                             .shared
-                            .toast(&format!("No se pudo leer el archivo: {e}")),
+                            .toast(&trf(tr("No se pudo leer el archivo: {e}"), &[("e", &e)])),
                     }
                 }
             }
             Op::Export => {
                 let picked = rfd::FileDialog::new()
                     .set_file_name("marcadores.html")
-                    .add_filter("Marcadores HTML", &["html"])
+                    .add_filter(tr("Marcadores HTML"), &["html"])
                     .save_file();
                 if let Some(path) = picked {
                     match std::fs::write(&path, env.profile.bookmarks.export_html()) {
-                        Ok(()) => env.shared.toast("Marcadores exportados"),
-                        Err(e) => env.shared.toast(&format!("No se pudo exportar: {e}")),
+                        Ok(()) => env.shared.toast(tr("Marcadores exportados")),
+                        Err(e) => env
+                            .shared
+                            .toast(&trf(tr("No se pudo exportar: {e}"), &[("e", &e)])),
                     }
                 }
             }
@@ -1143,16 +1178,16 @@ fn to_local(ms: i64) -> OffsetDateTime {
 fn day_label(date: time::Date, today: time::Date) -> String {
     let diff = (today - date).whole_days();
     match diff {
-        0 => "Hoy".into(),
-        1 => "Ayer".into(),
+        0 => tr("Hoy").into(),
+        1 => tr("Ayer").into(),
         2..=6 => match date.weekday() {
-            time::Weekday::Monday => "Lunes",
-            time::Weekday::Tuesday => "Martes",
-            time::Weekday::Wednesday => "Miércoles",
-            time::Weekday::Thursday => "Jueves",
-            time::Weekday::Friday => "Viernes",
-            time::Weekday::Saturday => "Sábado",
-            time::Weekday::Sunday => "Domingo",
+            time::Weekday::Monday => tr("Lunes"),
+            time::Weekday::Tuesday => tr("Martes"),
+            time::Weekday::Wednesday => tr("Miércoles"),
+            time::Weekday::Thursday => tr("Jueves"),
+            time::Weekday::Friday => tr("Viernes"),
+            time::Weekday::Saturday => tr("Sábado"),
+            time::Weekday::Sunday => tr("Domingo"),
         }
         .into(),
         _ => {
@@ -1233,17 +1268,17 @@ fn history_view(
     let mut clear: Option<Clear> = None;
     ui.horizontal(|ui| {
         ui.menu_button(format!("{}  Borrar historial…", icon::TRASH), |ui| {
-            if ui.button("Última hora").clicked() {
+            if ui.button(tr("Última hora")).clicked() {
                 clear = Some(Clear::Hour);
                 ui.close();
             }
-            if ui.button("Hoy").clicked() {
+            if ui.button(tr("Hoy")).clicked() {
                 clear = Some(Clear::Today);
                 ui.close();
             }
             ui.separator();
             if ui
-                .button(RichText::new("Todo el historial").color(pal.danger))
+                .button(RichText::new(tr("Todo el historial")).color(pal.danger))
                 .clicked()
             {
                 clear = Some(Clear::All);
@@ -1273,10 +1308,11 @@ fn history_view(
             Clear::All => h.clear(),
         };
         match res {
-            Ok(()) => env.shared.toast("Historial borrado"),
-            Err(e) => env
-                .shared
-                .toast(&format!("No se pudo borrar el historial: {e}")),
+            Ok(()) => env.shared.toast(tr("Historial borrado")),
+            Err(e) => env.shared.toast(&trf(
+                tr("No se pudo borrar el historial: {e}"),
+                &[("e", &e)],
+            )),
         }
         st.hist_dirty = true;
     }
@@ -1289,15 +1325,15 @@ fn history_view(
             if st.hist.is_empty() {
                 if filter.is_empty() {
                     let sub = if env.profile.settings.privacy.remember_history {
-                        "Las páginas que visites aparecerán aquí."
+                        tr("Las páginas que visites aparecerán aquí.")
                     } else {
-                        "El historial está desactivado en Ajustes > Privacidad."
+                        tr("El historial está desactivado en Ajustes > Privacidad.")
                     };
                     empty_state(
                         ui,
                         pal,
                         icon::CLOCK_COUNTER_CLOCKWISE,
-                        "El historial está vacío",
+                        tr("El historial está vacío"),
                         sub,
                     );
                 } else {
@@ -1305,8 +1341,11 @@ fn history_view(
                         ui,
                         pal,
                         icon::MAGNIFYING_GLASS,
-                        "Sin resultados",
-                        &format!("Nada en el historial coincide con «{filter}»."),
+                        tr("Sin resultados"),
+                        &trf(
+                            tr("Nada en el historial coincide con «{filter}»."),
+                            &[("filter", &filter)],
+                        ),
                     );
                 }
                 return;
@@ -1381,7 +1420,11 @@ fn history_view(
                         ui.close();
                     }
                     if ui
-                        .button(format!("{}  Más de este sitio", icon::MAGNIFYING_GLASS))
+                        .button(format!(
+                            "{}  {}",
+                            icon::MAGNIFYING_GLASS,
+                            tr("Más de este sitio")
+                        ))
                         .clicked()
                     {
                         new_filter = Some(row.host.clone());
@@ -1397,8 +1440,12 @@ fn history_view(
                     ui.separator();
                     if ui
                         .button(
-                            RichText::new(format!("{}  Eliminar del historial", icon::TRASH))
-                                .color(pal.danger),
+                            RichText::new(format!(
+                                "{}  {}",
+                                icon::TRASH,
+                                tr("Eliminar del historial")
+                            ))
+                            .color(pal.danger),
                         )
                         .clicked()
                     {
@@ -1412,7 +1459,8 @@ fn history_view(
 
     if let Some(url) = delete_url {
         if let Err(e) = env.profile.history.delete_url(&url) {
-            env.shared.toast(&format!("No se pudo eliminar: {e}"));
+            env.shared
+                .toast(&trf(tr("No se pudo eliminar: {e}"), &[("e", &e)]));
         }
         st.hist_dirty = true;
     }
@@ -1478,7 +1526,7 @@ fn file_icon(name: &str) -> &'static str {
 fn state_text(it: &DownloadItem, file_exists: bool) -> String {
     let got = fmt_bytes(it.received_bytes);
     match &it.state {
-        DownloadState::Queued => "En cola…".into(),
+        DownloadState::Queued => tr("En cola…").into(),
         DownloadState::InProgress => {
             let mut s = match it.total_bytes {
                 Some(t) if t > 0 => format!("{got} de {}", fmt_bytes(t)),
@@ -1495,7 +1543,7 @@ fn state_text(it: &DownloadItem, file_exists: bool) -> String {
         }
         DownloadState::Paused => match it.total_bytes {
             Some(t) if t > 0 => format!("En pausa · {got} de {}", fmt_bytes(t)),
-            _ => format!("En pausa · {got}"),
+            _ => trf(tr("En pausa · {got}"), &[("got", &got)]),
         },
         DownloadState::Completed => {
             if file_exists {
@@ -1504,11 +1552,11 @@ fn state_text(it: &DownloadItem, file_exists: bool) -> String {
                     fmt_bytes(it.total_bytes.unwrap_or(it.received_bytes))
                 )
             } else {
-                "El archivo se movió o se eliminó".into()
+                tr("El archivo se movió o se eliminó").into()
             }
         }
-        DownloadState::Failed(e) => format!("Error: {e}"),
-        DownloadState::Cancelled => "Cancelada".into(),
+        DownloadState::Failed(e) => trf(tr("Error: {e}"), &[("e", &e)]),
+        DownloadState::Cancelled => tr("Cancelada").into(),
     }
 }
 
@@ -1541,7 +1589,7 @@ fn downloads_view(ui: &mut Ui, env: &mut Env, st: &mut LibraryState, pal: &Palet
         });
         if active > 0 {
             ui.label(
-                RichText::new(format!("{active} en curso"))
+                RichText::new(trf(tr("{active} en curso"), &[("active", &active)]))
                     .small()
                     .color(pal.accent),
             );
@@ -1558,15 +1606,15 @@ fn downloads_view(ui: &mut Ui, env: &mut Env, st: &mut LibraryState, pal: &Palet
                         ui,
                         pal,
                         icon::DOWNLOAD_SIMPLE,
-                        "Sin descargas",
-                        "Los archivos que descargues aparecerán aquí.",
+                        tr("Sin descargas"),
+                        tr("Los archivos que descargues aparecerán aquí."),
                     );
                 } else {
                     empty_state(
                         ui,
                         pal,
                         icon::MAGNIFYING_GLASS,
-                        "Sin resultados",
+                        tr("Sin resultados"),
                         &format!("Ninguna descarga coincide con «{}».", st.search.trim()),
                     );
                 }
@@ -1653,43 +1701,44 @@ fn download_buttons(ui: &mut Ui, env: &mut Env, it: &DownloadItem, exists: bool)
     let dm = &env.profile.downloads;
     match &it.state {
         DownloadState::Queued | DownloadState::InProgress => {
-            if widgets::icon_button(ui, icon::PAUSE, "Pausar", true).clicked() {
+            if widgets::icon_button(ui, icon::PAUSE, tr("Pausar"), true).clicked() {
                 dm.pause(it.id);
             }
-            if widgets::icon_button(ui, icon::X, "Cancelar", true).clicked() {
+            if widgets::icon_button(ui, icon::X, tr("Cancelar"), true).clicked() {
                 dm.cancel(it.id);
             }
         }
         DownloadState::Paused => {
-            if widgets::icon_button(ui, icon::PLAY, "Reanudar", true).clicked() {
+            if widgets::icon_button(ui, icon::PLAY, tr("Reanudar"), true).clicked() {
                 dm.resume(it.id);
             }
-            if widgets::icon_button(ui, icon::X, "Cancelar", true).clicked() {
+            if widgets::icon_button(ui, icon::X, tr("Cancelar"), true).clicked() {
                 dm.cancel(it.id);
             }
         }
         DownloadState::Completed => {
-            if widgets::icon_button(ui, icon::ARROW_SQUARE_OUT, "Abrir archivo", exists).clicked()
+            if widgets::icon_button(ui, icon::ARROW_SQUARE_OUT, tr("Abrir archivo"), exists)
+                .clicked()
                 && let Err(e) = DownloadManager::open_file(&it.path)
             {
                 env.shared
-                    .toast(&format!("No se pudo abrir el archivo: {e}"));
+                    .toast(&trf(tr("No se pudo abrir el archivo: {e}"), &[("e", &e)]));
             }
-            if widgets::icon_button(ui, icon::FOLDER_OPEN, "Mostrar en carpeta", true).clicked()
+            if widgets::icon_button(ui, icon::FOLDER_OPEN, tr("Mostrar en carpeta"), true).clicked()
                 && let Err(e) = DownloadManager::show_in_folder(&it.path)
             {
                 env.shared
-                    .toast(&format!("No se pudo mostrar la carpeta: {e}"));
+                    .toast(&trf(tr("No se pudo mostrar la carpeta: {e}"), &[("e", &e)]));
             }
-            if widgets::icon_button(ui, icon::TRASH, "Quitar de la lista", true).clicked() {
+            if widgets::icon_button(ui, icon::TRASH, tr("Quitar de la lista"), true).clicked() {
                 env.profile.downloads.remove(it.id);
             }
         }
         DownloadState::Failed(_) | DownloadState::Cancelled => {
-            if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, "Reintentar", true).clicked() {
+            if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, tr("Reintentar"), true).clicked() {
                 dm.retry(it.id);
             }
-            if widgets::icon_button(ui, icon::TRASH, "Quitar de la lista", true).clicked() {
+            if widgets::icon_button(ui, icon::TRASH, tr("Quitar de la lista"), true).clicked() {
                 env.profile.downloads.remove(it.id);
             }
         }

@@ -3,13 +3,13 @@
 //! is borrowed while Servo runs.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use servo::{
     AllowOrDenyRequest, AuthenticationRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor,
     EmbedderControl, EmbedderControlId, LoadStatus, NavigationRequest, Notification,
-    PermissionRequest, ServoDelegate, ServoError, TraversalId, WebResourceLoad, WebView,
-    WebViewDelegate,
+    PermissionRequest, ScreenGeometry, ServoDelegate, ServoError, TraversalId, WebResourceLoad,
+    WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -45,11 +45,36 @@ pub enum EngineEvent {
 #[derive(Default)]
 pub struct Delegate {
     queue: RefCell<VecDeque<EngineEvent>>,
+    /// Screen / window geometry per webview, published by its browser window. Servo asks
+    /// for it synchronously (`screen.*`, `outerWidth`, `screenX`...), so it can't go
+    /// through the event queue.
+    screens: RefCell<HashMap<WebViewId, ScreenGeometry>>,
+    /// The most recently published geometry, for webviews not mapped yet (a popup that
+    /// asks before its window adopted it).
+    last_screen: RefCell<Option<ScreenGeometry>>,
 }
 
 impl Delegate {
     fn push(&self, e: EngineEvent) {
         self.queue.borrow_mut().push_back(e);
+    }
+
+    /// Record the screen geometry seen by `webviews` (all the webviews of one window).
+    pub fn set_screen_geometry(
+        &self,
+        webviews: impl IntoIterator<Item = WebViewId>,
+        geometry: ScreenGeometry,
+    ) {
+        let mut screens = self.screens.borrow_mut();
+        for id in webviews {
+            screens.insert(id, geometry);
+        }
+        *self.last_screen.borrow_mut() = Some(geometry);
+    }
+
+    /// Forget a closed webview's geometry.
+    pub fn forget_screen_geometry(&self, webview: WebViewId) {
+        self.screens.borrow_mut().remove(&webview);
     }
 
     pub fn drain(&self) -> Vec<EngineEvent> {
@@ -58,6 +83,15 @@ impl Delegate {
 }
 
 impl WebViewDelegate for Delegate {
+    fn screen_geometry(&self, webview: WebView) -> Option<ScreenGeometry> {
+        // Without this Servo reports `screen.width`, `outerWidth`, etc. as 0, which
+        // responsive sites read as a tiny (phone) screen.
+        let screens = self.screens.borrow();
+        screens
+            .get(&webview.id())
+            .copied()
+            .or_else(|| *self.last_screen.borrow())
+    }
     fn notify_url_changed(&self, webview: WebView, url: Url) {
         self.push(EngineEvent::UrlChanged(webview, url));
     }

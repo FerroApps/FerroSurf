@@ -2,6 +2,7 @@
 
 use egui::{Color32, RichText, Sense, Ui};
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::{tr, trf};
 use ferrosurf_core::settings::AssistantProvider;
 use ferrosurf_mcp::assistant::{AssistantEvent, ChatMessage};
 
@@ -160,30 +161,30 @@ pub fn tool_icon(name: &str) -> &'static str {
 pub fn tool_label(name: &str, args: &serde_json::Value) -> String {
     let url = args.get("url").and_then(|v| v.as_str()).unwrap_or("");
     match name {
-        "browser_read_page" => "Leyendo la página".into(),
+        "browser_read_page" => tr("Leyendo la página").into(),
         "browser_navigate" | "browser_open_tab" if !url.is_empty() => {
             format!("Navegando a {}", short_url(url))
         }
-        "browser_navigate" => "Navegando".into(),
-        "browser_open_tab" => "Abriendo una pestaña".into(),
-        "browser_close_tab" => "Cerrando una pestaña".into(),
-        "browser_activate_tab" => "Cambiando de pestaña".into(),
-        "browser_list_tabs" => "Listando las pestañas".into(),
-        "browser_back" => "Volviendo atrás".into(),
-        "browser_forward" => "Avanzando".into(),
-        "browser_reload" => "Recargando la página".into(),
-        "browser_get_links" => "Obteniendo los enlaces".into(),
-        "browser_get_html" => "Leyendo el HTML".into(),
-        "browser_find_interactive" => "Buscando elementos interactivos".into(),
-        "browser_click" => "Haciendo clic".into(),
-        "browser_type" => "Escribiendo".into(),
-        "browser_select_option" => "Seleccionando una opción".into(),
-        "browser_scroll" => "Desplazando la página".into(),
-        "browser_screenshot" => "Capturando la pantalla".into(),
-        "browser_eval_js" => "Ejecutando JavaScript".into(),
-        "history_search" => "Buscando en el historial".into(),
-        "bookmarks_search" => "Buscando en los marcadores".into(),
-        "bookmark_add" => "Guardando un marcador".into(),
+        "browser_navigate" => tr("Navegando").into(),
+        "browser_open_tab" => tr("Abriendo una pestaña").into(),
+        "browser_close_tab" => tr("Cerrando una pestaña").into(),
+        "browser_activate_tab" => tr("Cambiando de pestaña").into(),
+        "browser_list_tabs" => tr("Listando las pestañas").into(),
+        "browser_back" => tr("Volviendo atrás").into(),
+        "browser_forward" => tr("Avanzando").into(),
+        "browser_reload" => tr("Recargando la página").into(),
+        "browser_get_links" => tr("Obteniendo los enlaces").into(),
+        "browser_get_html" => tr("Leyendo el HTML").into(),
+        "browser_find_interactive" => tr("Buscando elementos interactivos").into(),
+        "browser_click" => tr("Haciendo clic").into(),
+        "browser_type" => tr("Escribiendo").into(),
+        "browser_select_option" => tr("Seleccionando una opción").into(),
+        "browser_scroll" => tr("Desplazando la página").into(),
+        "browser_screenshot" => tr("Capturando la pantalla").into(),
+        "browser_eval_js" => tr("Ejecutando JavaScript").into(),
+        "history_search" => tr("Buscando en el historial").into(),
+        "bookmarks_search" => tr("Buscando en los marcadores").into(),
+        "bookmark_add" => tr("Guardando un marcador").into(),
         n => match n.split_once("__") {
             Some((server, tool)) => format!("{server} · {tool}"),
             None => n.to_string(),
@@ -639,13 +640,15 @@ fn caret(ui: &mut Ui, pal: &Palette) {
 // Panel
 // ---------------------------------------------------------------------------
 
-const SUGGESTIONS: &[(&str, bool)] = &[
-    ("Resume esta página", true),
-    ("¿Qué enlaces importantes hay aquí?", true),
-    ("Traduce esta página al español", true),
-    ("Busca en mi historial lo que leí sobre…", false),
-    ("Rellena el formulario de esta página con…", false),
-];
+fn suggestions() -> Vec<(&'static str, bool)> {
+    vec![
+        (tr("Resume esta página"), true),
+        (tr("¿Qué enlaces importantes hay aquí?"), true),
+        (tr("Traduce esta página al español"), true),
+        (tr("Busca en mi historial lo que leí sobre…"), false),
+        (tr("Rellena el formulario de esta página con…"), false),
+    ]
+}
 
 pub fn panel(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<Cmd>) {
     let pal = Palette::get(ui.ctx());
@@ -654,7 +657,7 @@ pub fn panel(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<C
     ui.horizontal(|ui| {
         ui.label(RichText::new(icon::SPARKLE).size(18.0).color(pal.accent));
         ui.label(
-            RichText::new("Asistente")
+            RichText::new(tr("Asistente"))
                 .size(16.0)
                 .strong()
                 .color(pal.text),
@@ -664,13 +667,13 @@ pub fn panel(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<C
             ui.label(RichText::new(model).small().color(pal.text_dim));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if icon_button(ui, icon::X, "Cerrar", true).clicked() {
+            if icon_button(ui, icon::X, tr("Cerrar"), true).clicked() {
                 w.chrome.assistant_open = false;
             }
-            if icon_button(ui, icon::GEAR, "Ajustes del asistente", true).clicked() {
+            if icon_button(ui, icon::GEAR, tr("Ajustes del asistente"), true).clicked() {
                 w.chrome.settings = Some(SettingsPage::Assistant);
             }
-            if icon_button(ui, icon::NOTE_PENCIL, "Nueva conversación", true).clicked() {
+            if icon_button(ui, icon::NOTE_PENCIL, tr("Nueva conversación"), true).clicked() {
                 if env.shared.assistant.running {
                     cmds.push(Cmd::App(AppCmd::StopAssistant));
                 }
@@ -773,7 +776,9 @@ pub fn panel(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<C
                                     pal.accent,
                                     t,
                                 );
-                                ui.label(RichText::new("Pensando…").small().color(pal.text_dim));
+                                ui.label(
+                                    RichText::new(tr("Pensando…")).small().color(pal.text_dim),
+                                );
                             });
                             ui.ctx().request_repaint();
                         }
@@ -807,7 +812,7 @@ pub fn panel(ui: &mut Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mut Vec<C
                                         {
                                             retry = true;
                                         }
-                                        if subtle_button(ui, "Descartar").clicked() {
+                                        if subtle_button(ui, tr("Descartar")).clicked() {
                                             st.error = None;
                                         }
                                     });
@@ -850,14 +855,14 @@ fn onboarding_card(ui: &mut Ui, pal: &Palette) -> bool {
             ui.label(RichText::new(format!("{} Configura el asistente", icon::SPARKLE)).strong().color(pal.text));
             ui.add_space(4.0);
             for line in [
-                "Para usar Claude necesitas una clave de API de Anthropic: pégala en los ajustes o define la variable de entorno ANTHROPIC_API_KEY.",
+                tr("Para usar Claude necesitas una clave de API de Anthropic: pégala en los ajustes o define la variable de entorno ANTHROPIC_API_KEY."),
                 "También puedes usar un servidor local compatible con OpenAI, como Ollama (http://localhost:11434/v1), sin enviar nada a la nube.",
             ] {
                 ui.add(egui::Label::new(RichText::new(line).size(12.5).color(pal.text_dim)).wrap());
                 ui.add_space(3.0);
             }
             ui.add_space(4.0);
-            if accent_button(ui, "Abrir ajustes del asistente").clicked() {
+            if accent_button(ui, tr("Abrir ajustes del asistente")).clicked() {
                 open = true;
             }
         });
@@ -874,28 +879,30 @@ fn empty_state(
     ui.vertical_centered(|ui| {
         ui.label(RichText::new(icon::SPARKLE).size(34.0).color(pal.accent));
         ui.label(
-            RichText::new("¿En qué puedo ayudarte?")
+            RichText::new(tr("¿En qué puedo ayudarte?"))
                 .size(17.0)
                 .strong()
                 .color(pal.text),
         );
         ui.label(
-            RichText::new("Puedo leer la página, navegar y buscar en tu historial.")
-                .small()
-                .color(pal.text_dim),
+            RichText::new(tr(
+                "Puedo leer la página, navegar y buscar en tu historial.",
+            ))
+            .small()
+            .color(pal.text_dim),
         );
     });
     ui.add_space(12.0);
-    for (text, immediate) in SUGGESTIONS {
+    for (text, immediate) in suggestions() {
         let r = ui.add_sized(
             [ui.available_width(), 32.0],
-            egui::Button::new(RichText::new(*text).size(13.0).color(pal.text))
+            egui::Button::new(RichText::new(text).size(13.0).color(pal.text))
                 .fill(pal.field)
                 .corner_radius(16),
         );
         if r.clicked() {
-            if *immediate {
-                *send = Some((*text).to_string());
+            if immediate {
+                *send = Some(text.to_string());
             } else {
                 *prefill = Some(text.trim_end_matches('…').to_string() + " ");
             }
@@ -925,7 +932,7 @@ fn composer(
             let enter = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
             let out = egui::TextEdit::multiline(&mut st.input)
                 .id(id)
-                .hint_text("Pregunta lo que quieras sobre esta página…")
+                .hint_text(tr("Pregunta lo que quieras sobre esta página…"))
                 .desired_rows(2)
                 .desired_width(f32::INFINITY)
                 .frame(egui::Frame::NONE)
@@ -944,9 +951,12 @@ fn composer(
             }
             ui.horizontal(|ui| {
                 let hint = if tool_total > 0 {
-                    format!("Puede usar la página y {tool_total} herramientas MCP")
+                    trf(
+                        tr("Puede usar la página y {tool_total} herramientas MCP"),
+                        &[("tool_total", &tool_total)],
+                    )
                 } else {
-                    "Puede usar la página".to_string()
+                    tr("Puede usar la página").to_string()
                 };
                 ui.label(RichText::new(hint).size(11.0).color(pal.text_dim));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -968,7 +978,7 @@ fn composer(
                         .corner_radius(8);
                         if ui
                             .add_enabled(can_send, btn)
-                            .on_hover_text("Enviar (Enter)")
+                            .on_hover_text(tr("Enviar (Enter)"))
                             .clicked()
                         {
                             *send = Some(st.input.trim().to_string());

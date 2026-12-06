@@ -12,6 +12,7 @@ mod internal_pages;
 mod mcp_host;
 mod passwords_host;
 mod profile_data;
+mod shutdown;
 mod store;
 mod tab;
 mod ui;

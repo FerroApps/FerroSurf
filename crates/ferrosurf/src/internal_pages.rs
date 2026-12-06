@@ -1,6 +1,7 @@
 //! `ferro://` internal pages (new tab, about, error) and `ferro-extension://` resources,
 //! served to Servo through custom protocol handlers.
 
+use ferrosurf_core::i18n::{Lang, lang, tr};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -60,13 +61,45 @@ fn json_list(items: &[(String, String)]) -> String {
         .replace("</", "<\\/")
 }
 
+/// Replaces the translation markers of a page template:
+/// `{{T:source}}` is HTML text, `{{H:source}}` is trusted HTML (may contain tags), and
+/// `{{J:source}}` sits inside a double-quoted JS string. `source` is the Spanish text; the
+/// catalog scan in `ferrosurf-core` checks every marker. Other `{{…}}` are left for `common`.
+fn localize(template: &'static str) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(start) = ["{{T:", "{{H:", "{{J:"]
+        .iter()
+        .filter_map(|m| rest.find(m))
+        .min()
+    {
+        out.push_str(&rest[..start]);
+        let marker = &rest[start..];
+        let Some(end) = marker.find("}}") else {
+            out.push_str(marker);
+            return out;
+        };
+        let source: &'static str = &marker[4..end];
+        match &marker[..3] {
+            "{{T" => out.push_str(&html_escape(tr(source))),
+            "{{H" => out.push_str(tr(source)),
+            _ => out.push_str(&js_str(tr(source))),
+        }
+        rest = &marker[end + 2..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn common(page: &str, ctx: &PageContext) -> String {
-    page.replace("{{THEME}}", if ctx.dark { "dark" } else { "light" })
+    let lang_code = if lang() == Lang::Es { "es" } else { "en" };
+    page.replace("{{LANG}}", lang_code)
+        .replace("{{THEME}}", if ctx.dark { "dark" } else { "light" })
         .replace("{{ACCENT}}", &html_escape(&ctx.accent))
 }
 
 pub fn render_newtab(ctx: &PageContext) -> String {
-    common(NEWTAB, ctx)
+    common(&localize(NEWTAB), ctx)
         .replace("{{SEARCH_NAME}}", &js_str(&ctx.search_name))
         .replace("{{SEARCH_URL}}", &js_str(&ctx.search_url))
         .replace("{{GREETING_NAME}}", &js_str(&ctx.profile_name))
@@ -83,9 +116,12 @@ pub fn render_newtab(ctx: &PageContext) -> String {
 }
 
 pub fn render_about(ctx: &PageContext) -> String {
-    common(ABOUT, ctx)
+    common(&localize(ABOUT), ctx)
         .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
-        .replace("{{ENGINE}}", "Servo 0.8")
+        .replace(
+            "{{ENGINE}}",
+            concat!("Servo (main @ ", env!("FERROSURF_SERVO_REV"), ")"),
+        )
         .replace(
             "{{PLATFORM}}",
             &format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
@@ -95,7 +131,7 @@ pub fn render_about(ctx: &PageContext) -> String {
         .replace(
             "{{MCP_URL}}",
             &html_escape(if ctx.mcp_url.is_empty() {
-                "(desactivado)"
+                tr("(desactivado)")
             } else {
                 &ctx.mcp_url
             }),
@@ -103,7 +139,7 @@ pub fn render_about(ctx: &PageContext) -> String {
 }
 
 pub fn render_error(ctx: &PageContext, title: &str, message: &str, url: &str) -> String {
-    common(ERROR, ctx)
+    common(&localize(ERROR), ctx)
         .replace("{{TITLE}}", &html_escape(title))
         .replace("{{MESSAGE}}", &html_escape(message))
         .replace("{{URL}}", &html_escape(url))
@@ -173,7 +209,7 @@ impl ProtocolHandler for FerroHandler {
                     query
                         .get("title")
                         .map(String::as_str)
-                        .unwrap_or("No se puede acceder a esta página"),
+                        .unwrap_or(tr("No se puede acceder a esta página")),
                     query.get("message").map(String::as_str).unwrap_or(""),
                     query.get("url").map(String::as_str).unwrap_or(""),
                 )
@@ -206,8 +242,8 @@ impl ProtocolHandler for FerroHandler {
             _ => (
                 render_error(
                     &ctx,
-                    "Página interna desconocida",
-                    "Esta página de FerroSurf no existe.",
+                    tr("Página interna desconocida"),
+                    tr("Esta página de FerroSurf no existe."),
                     url.as_str(),
                 )
                 .into_bytes(),

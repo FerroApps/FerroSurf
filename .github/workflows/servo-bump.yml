@@ -1,0 +1,92 @@
+name: Servo bump
+
+# Keeps FerroSurf on an up-to-date upstream Servo: once a week (and on demand) it moves the
+# pinned `servo` git rev in crates/ferrosurf/Cargo.toml to the newest commit of servo/servo
+# `main`, pushes the result to the fixed branch `chore/servo-bump` and opens (or refreshes) a
+# pull request into `development`. See docs/servo.md.
+#
+# CI for that PR: pushes and pull requests made with GITHUB_TOKEN do not start other workflows,
+# so the `pull_request` trigger of ci.yml never fires for this PR. workflow_dispatch is the
+# documented exception, so this workflow dispatches ci.yml on `chore/servo-bump` after every
+# push; its runs are attached to the branch head commit and show up as the PR's checks. To
+# re-run them by hand: Actions -> CI -> Run workflow -> branch `chore/servo-bump`.
+# A pinned rev that needs code changes (Servo's embedding API moves fast) shows up as a red
+# CI run on the PR: fix the build on that branch before merging.
+
+on:
+  schedule:
+    # Mondays 05:17 UTC.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: "Servo commit SHA to pin (empty = latest servo/servo main)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: servo-bump
+  cancel-in-progress: false
+
+env:
+  BRANCH: chore/servo-bump
+  BASE: development
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASE }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Bump the pinned Servo rev
+        id: bump
+        env:
+          REV: ${{ inputs.rev }}
+        run: .github/scripts/servo-bump.sh "$REV"
+      - name: Push and open the pull request
+        if: steps.bump.outputs.old != steps.bump.outputs.new
+        env:
+          OLD: ${{ steps.bump.outputs.old }}
+          NEW: ${{ steps.bump.outputs.new }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add crates/ferrosurf/Cargo.toml Cargo.lock
+          git commit -m "chore(deps): bump Servo to servo/servo@${NEW:0:12}"
+          git push --force origin "$BRANCH"
+
+          body=$(cat <<EOF
+          Moves the pinned Servo revision from servo/servo@${OLD} to servo/servo@${NEW}.
+
+          Upstream changes: https://github.com/servo/servo/compare/${OLD}...${NEW}
+
+          Opened by the \`Servo bump\` workflow (\`.github/workflows/servo-bump.yml\`). PRs made with
+          GITHUB_TOKEN do not trigger \`pull_request\` workflows, so the bump workflow dispatched
+          **CI** (\`ci.yml\`, workflow_dispatch) on \`${BRANCH}\`; its result is this PR's check. If it
+          is red, Servo's embedding API changed: fix the build on this branch before merging.
+          EOF
+          )
+          number=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&base=$BASE&state=open" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$number" \
+              -f title="chore(deps): bump Servo to ${NEW:0:12}" -f body="$body" >/dev/null
+            echo "Updated PR #$number"
+          else
+            gh api "repos/$REPO/pulls" -f title="chore(deps): bump Servo to ${NEW:0:12}" \
+              -f head="$BRANCH" -f base="$BASE" -f body="$body" --jq '.html_url'
+          fi
+      - name: Run CI on the bump branch
+        if: steps.bump.outputs.old != steps.bump.outputs.new
+        run: gh api -X POST "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="$BRANCH"

@@ -7,6 +7,7 @@
 //! page-built clientDataJSON is re-validated against it, the RP ID must be a registrable
 //! suffix of that origin, and *every* create/get asks the user in browser UI first.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -237,7 +238,7 @@ impl PasswordsHost {
         if let Some(s) = &mut self.local
             && let Err(e) = s.remove(credential_id)
         {
-            self.last_error = Some(format!("No se pudo borrar la llave: {e}"));
+            self.last_error = Some(trf(tr("No se pudo borrar la llave: {e}"), &[("e", &e)]));
         }
     }
 
@@ -269,7 +270,7 @@ impl PasswordsHost {
             let bin = Bitwarden::locate(Some(&path));
             let status = match &bin {
                 Some(b) => b.status(session.as_ref()).map_err(|e| format!("{e:#}")),
-                None => Err("bw no encontrado".into()),
+                None => Err(tr("bw no encontrado").into()),
             };
             Job::Status { bin, status }
         });
@@ -357,7 +358,7 @@ impl PasswordsHost {
             && self.last_activity.elapsed() > Duration::from_secs(u64::from(mins) * 60)
         {
             self.lock();
-            self.last_info = Some("Bitwarden se bloqueó por inactividad".into());
+            self.last_info = Some(tr("Bitwarden se bloqueó por inactividad").into());
             changed = true;
         }
         changed
@@ -402,7 +403,7 @@ impl PasswordsHost {
             Job::Locked => {}
             Job::Synced(res) => match res {
                 Ok(()) => {
-                    self.last_info = Some("Bóveda sincronizada".into());
+                    self.last_info = Some(tr("Bóveda sincronizada").into());
                     self.invalidate_logins();
                 }
                 Err(e) => self.last_error = Some(clean_err(&e)),
@@ -421,7 +422,7 @@ impl PasswordsHost {
             }
             Job::Totp(res) => match res {
                 Ok(code) if !code.is_empty() => self.clipboard = Some(code),
-                Ok(_) => self.last_error = Some("Este elemento no tiene TOTP".into()),
+                Ok(_) => self.last_error = Some(tr("Este elemento no tiene TOTP").into()),
                 Err(e) => self.last_error = Some(clean_err(&e)),
             },
             Job::Passkeys { consent, result } => {
@@ -447,7 +448,7 @@ impl PasswordsHost {
                     log::warn!("saving passkey to Bitwarden failed: {e}");
                     match self.local.as_mut().map(|s| s.add(save.key)) {
                         Some(Ok(())) => self.last_info = Some(
-                            "No se pudo guardar en Bitwarden; la llave se guardó en este navegador"
+                            tr("No se pudo guardar en Bitwarden; la llave se guardó en este navegador")
                                 .into(),
                         ),
                         _ => {
@@ -501,11 +502,11 @@ impl PasswordsHost {
     ) -> Result<Receiver<Result<Value, String>>, String> {
         // Origin = the tab's URL origin, never anything the page says.
         let origin = url::Url::parse(origin)
-            .map_err(|_| "origen no válido".to_string())?
+            .map_err(|_| tr("origen no válido").to_string())?
             .origin()
             .ascii_serialization();
         if self.consents.iter().any(|c| c.tab == tab) {
-            return Err("ya hay una solicitud de llave de acceso pendiente".into());
+            return Err(tr("ya hay una solicitud de llave de acceso pendiente").into());
         }
         if self.consents.len() >= 8 {
             return Err("demasiadas solicitudes pendientes".into());
@@ -560,7 +561,7 @@ impl PasswordsHost {
                     },
                 )
             }
-            _ => return Err("operación desconocida".into()),
+            _ => return Err(tr("operación desconocida").into()),
         };
         let rp_id = rp_id.to_ascii_lowercase();
         webauthn::validate_rp_id(&rp_id, &origin).map_err(|e| e.to_string())?;
@@ -652,7 +653,7 @@ impl PasswordsHost {
         let key = webauthn::matching_keys(&c.rp_id, allow, &c.keys)
             .get(c.selected)
             .map(|k| (*k).clone())
-            .ok_or("no hay una llave de acceso seleccionada")?;
+            .ok_or(tr("no hay una llave de acceso seleccionada"))?;
         let local = key.source == PasskeySource::Local;
         let mut signing = key.clone();
         if local {
@@ -740,10 +741,10 @@ impl PasswordsHost {
             let store = self
                 .local
                 .as_mut()
-                .ok_or("el almacén local de llaves no está disponible")?;
+                .ok_or(tr("el almacén local de llaves no está disponible"))?;
             store
                 .add(r.passkey)
-                .map_err(|e| format!("no se pudo guardar la llave: {e}"))?;
+                .map_err(|e| trf(tr("no se pudo guardar la llave: {e}"), &[("e", &e)]))?;
             Ok(Some(response))
         }
     }

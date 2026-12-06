@@ -1,6 +1,7 @@
 //! Right sidebar: an icon rail with web panels (quick-access pages like Vivaldi/Edge) and
 //! the open panel, which renders its own webview next to the page.
 
+use ferrosurf_core::i18n::tr;
 use std::sync::Arc;
 
 use egui::{Rect, RichText};
@@ -37,7 +38,7 @@ pub fn rail(root: &mut egui::Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mu
                         cmds.push(Cmd::ToggleSidebarPanel(p.id.clone()));
                     }
                     resp.context_menu(|ui| {
-                        if ui.button("Abrir en pestaña nueva").clicked() {
+                        if ui.button(tr("Abrir en pestaña nueva")).clicked() {
                             if let Ok(url) = url::Url::parse(&p.url) {
                                 cmds.push(Cmd::OpenUrl {
                                     url,
@@ -46,13 +47,14 @@ pub fn rail(root: &mut egui::Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mu
                             }
                             ui.close();
                         }
-                        if ui.button("Quitar del panel lateral").clicked() {
+                        if ui.button(tr("Quitar del panel lateral")).clicked() {
                             remove = Some(p.id.clone());
                             ui.close();
                         }
                     });
                 }
-                if widgets::icon_button(ui, icon::PLUS, "Añadir la página actual", true).clicked()
+                if widgets::icon_button(ui, icon::PLUS, tr("Añadir la página actual"), true)
+                    .clicked()
                     && let Some(tab) = w.active_tab()
                     && let Some(url) = tab
                         .url
@@ -62,11 +64,16 @@ pub fn rail(root: &mut egui::Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &mu
                     let panel = WebPanel::new(&tab.display_title(), url.as_str());
                     env.profile.settings.sidebar.panels.push(panel);
                     env.profile.mark_settings_dirty();
-                    env.shared.toast("Página añadida al panel lateral");
+                    env.shared.toast(tr("Página añadida al panel lateral"));
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {
-                    if widgets::icon_button(ui, icon::GEAR_SIX, "Configurar panel lateral", true)
-                        .clicked()
+                    if widgets::icon_button(
+                        ui,
+                        icon::GEAR_SIX,
+                        tr("Configurar panel lateral"),
+                        true,
+                    )
+                    .clicked()
                     {
                         w.chrome.open_settings(super::SettingsPage::Sidebar);
                     }
@@ -166,20 +173,20 @@ pub fn panel(root: &mut egui::Ui, w: &mut BrowserWindow, env: &mut Env, cmds: &m
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&title).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::icon_button(ui, icon::X, "Cerrar", true).clicked() {
+                            if widgets::icon_button(ui, icon::X, tr("Cerrar"), true).clicked() {
                                 cmds.push(Cmd::CloseSidebar);
                             }
                             if widgets::icon_button(
                                 ui,
                                 icon::ARROW_SQUARE_OUT,
-                                "Abrir en una pestaña",
+                                tr("Abrir en una pestaña"),
                                 true,
                             )
                             .clicked()
                             {
                                 cmds.push(Cmd::SidebarToTab);
                             }
-                            if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, "Recargar", true)
+                            if widgets::icon_button(ui, icon::ARROW_CLOCKWISE, tr("Recargar"), true)
                                 .clicked()
                             {
                                 cmds.push(Cmd::SidebarReload);
@@ -222,19 +229,22 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env) -> bool {
     let pal = Palette::get(ui.ctx());
     let mut changed = false;
     let sb = &mut env.profile.settings.sidebar;
-    widgets::section(ui, "Panel lateral");
+    widgets::section(ui, tr("Panel lateral"));
     changed |= ui
-        .checkbox(&mut sb.enabled, "Mostrar la barra de paneles a la derecha")
+        .checkbox(
+            &mut sb.enabled,
+            tr("Mostrar la barra de paneles a la derecha"),
+        )
         .changed();
     ui.label(
         RichText::new(
-            "Fija páginas de uso rápido (traductor, chat, notas, música…) y ábrelas junto a la página actual.",
+            tr("Fija páginas de uso rápido (traductor, chat, notas, música…) y ábrelas junto a la página actual."),
         )
         .color(pal.text_dim)
         .small(),
     );
     ui.add_space(10.0);
-    widgets::section(ui, "Paneles web");
+    widgets::section(ui, tr("Paneles web"));
     let mut remove = None;
     let mut swap = None;
     let n = sb.panels.len();
@@ -261,7 +271,7 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env) -> bool {
             {
                 swap = Some((i, i + 1));
             }
-            if ui.button(icon::TRASH).on_hover_text("Quitar").clicked() {
+            if ui.button(icon::TRASH).on_hover_text(tr("Quitar")).clicked() {
                 remove = Some(i);
             }
         });
@@ -276,8 +286,9 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env) -> bool {
     }
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
-        if widgets::subtle_button(ui, &format!("{}  Añadir panel", icon::PLUS)).clicked() {
-            sb.panels.push(WebPanel::new("Nuevo panel", "https://"));
+        if widgets::subtle_button(ui, &format!("{}  {}", icon::PLUS, tr("Añadir panel"))).clicked()
+        {
+            sb.panels.push(WebPanel::new(tr("Nuevo panel"), "https://"));
             changed = true;
         }
         for (name, url) in [
@@ -296,7 +307,7 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env) -> bool {
     });
 
     ui.add_space(14.0);
-    widgets::section(ui, "Atajo del asistente (Ctrl+J)");
+    widgets::section(ui, tr("Atajo del asistente (Ctrl+J)"));
     ui.label(
         RichText::new(
             "Ctrl+J puede abrir un panel web (por ejemplo claude.ai) en lugar del asistente integrado.",
@@ -309,12 +320,12 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env) -> bool {
         .as_ref()
         .and_then(|id| sb.panels.iter().find(|p| &p.id == id))
         .map(|p| p.title.clone())
-        .unwrap_or_else(|| "Asistente IA integrado".into());
+        .unwrap_or_else(|| tr("Asistente IA integrado").into());
     egui::ComboBox::from_id_salt("assistant-panel")
         .selected_text(current)
         .show_ui(ui, |ui| {
             changed |= ui
-                .selectable_value(&mut sb.assistant_panel, None, "Asistente IA integrado")
+                .selectable_value(&mut sb.assistant_panel, None, tr("Asistente IA integrado"))
                 .changed();
             for p in &sb.panels {
                 changed |= ui

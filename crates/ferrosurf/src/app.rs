@@ -1,5 +1,6 @@
 //! Application: owns Servo, the profile, all windows, the MCP server and the assistant.
 
+use ferrosurf_core::i18n::{LangPref, tr, trf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -246,6 +247,8 @@ impl App {
             let _ = proxy.send_event(AppEvent::Wake);
         });
         let mut profile_data = ProfileData::load(profiles, profile, wake.clone())?;
+        // The UI language is applied before the first frame, from the profile's settings.
+        apply_language(&profile_data.settings);
         for dir in &self.cli.load_extension {
             let already = profile_data
                 .extensions
@@ -277,8 +280,10 @@ impl App {
 
         // Servo, configured per profile.
         let opts = Opts {
-            config_dir: Some(profile_data.paths.engine()),
-            temporary_storage: profile_data.profile.ephemeral,
+            // Cookies, HSTS, auth cache and localStorage (same file names as before, so
+            // existing profiles keep them). `None` = a temporary directory removed at exit.
+            storage_directory: (!profile_data.profile.ephemeral)
+                .then(|| profile_data.paths.engine()),
             ..Opts::default()
         };
         let mut prefs = Preferences::default();
@@ -286,7 +291,7 @@ impl App {
             prefs.user_agent = profile_data.settings.user_agent.trim().to_string();
         }
         if profile_data.settings.experimental_web_features {
-            // Off by default in Servo 0.8, but sites build on it: without it scripts that do
+            // Off by default in Servo, but sites build on it: without it scripts that do
             // `new IntersectionObserver(..)` throw and e.g. DuckDuckGo Images renders an
             // empty results grid.
             prefs.dom_intersection_observer_enabled = true;
@@ -674,9 +679,10 @@ impl Running {
                         let _ = cb.set_text(text);
                     }
                 }
-                HostRequest::PluginDisabled { plugin, reason } => self
-                    .shared
-                    .toast(&format!("Plugin «{plugin}» desactivado: {reason}")),
+                HostRequest::PluginDisabled { plugin, reason } => self.shared.toast(&trf(
+                    tr("Plugin «{plugin}» desactivado: {reason}"),
+                    &[("plugin", &plugin), ("reason", &reason)],
+                )),
                 HostRequest::SettingChanged { .. } => {}
             }
         }
@@ -814,7 +820,7 @@ impl Running {
                     if let Some(u) = &tab.url {
                         if tab.title == "Error loading page" {
                             // Servo's network error page: don't keep failed loads in history.
-                            tab.title = "No se pudo cargar la página".into();
+                            tab.title = tr("No se pudo cargar la página").into();
                             let _ = self.profile.history.delete_url(u.as_str());
                         } else {
                             let _ = self.profile.history.update_title(u.as_str(), &tab.title);
@@ -889,28 +895,24 @@ impl Running {
             }
             EngineEvent::Favicon(wv) => {
                 if let Some((wi, ti)) = self.find_webview(&wv) {
-                    let tex = wv.favicon().and_then(|img| favicon_image(&img)).map(|ci| {
-                        self.windows[wi].egui_ctx.load_texture(
-                            format!("favicon-{}", self.windows[wi].tabs[ti].id),
-                            ci,
-                            egui::TextureOptions::LINEAR,
-                        )
-                    });
-                    if let (Some(img), Some(u)) =
-                        (wv.favicon().and_then(|i| favicon_image(&i)), wv.url())
-                    {
-                        let bytes: Vec<u8> = img
-                            .pixels
-                            .iter()
-                            .flat_map(|c| c.to_srgba_unmultiplied())
-                            .collect();
+                    let img = wv.favicon().and_then(|img| favicon_image(&img));
+                    if let (Some(img), Some(u)) = (&img, wv.url()) {
                         self.profile.favicons.store_rgba(
                             u.as_str(),
-                            img.size[0] as u32,
-                            img.size[1] as u32,
-                            &bytes,
+                            img.width(),
+                            img.height(),
+                            img.as_raw(),
                         );
                     }
+                    // Uploaded at device-pixel size: SVG icons come rasterized at 250 px
+                    // and must not be minified by the GPU without mipmaps (aliasing).
+                    let tex = img.map(|img| {
+                        crate::favicons::load_texture(
+                            &self.windows[wi].egui_ctx,
+                            format!("favicon-{}", self.windows[wi].tabs[ti].id),
+                            img,
+                        )
+                    });
                     self.windows[wi].tabs[ti].favicon = tex;
                     self.windows[wi].window.request_redraw();
                 }
@@ -1023,7 +1025,7 @@ impl Running {
                                 picker.submit();
                             }
                         }
-                        EmbedderControl::InputMethod(_) => {}
+                        EmbedderControl::InputMethod(_) | EmbedderControl::Tooltip(_) => {}
                         EmbedderControl::SimpleDialog(servo::SimpleDialog::Prompt(prompt))
                             if prompt.message().starts_with(crate::bridge::PREFIX) =>
                         {
@@ -1268,7 +1270,7 @@ impl Running {
                 None => {
                     self.shared
                         .updater
-                        .restart_failed("no se encontró el ejecutable instalado");
+                        .restart_failed(tr("no se encontró el ejecutable instalado"));
                     self.request_redraw_all();
                 }
             },
@@ -1277,6 +1279,7 @@ impl Running {
                 self.sync_plugin_scripts();
             }
             AppCmd::SettingsChanged => {
+                apply_language(&self.profile.settings);
                 self.profile.flush_settings();
                 self.keymap = Keymap::new(&self.profile.settings.keybindings);
                 self.profile.rebuild_blocker();
@@ -1284,6 +1287,9 @@ impl Running {
                 self.mcp.update_policy(&self.profile);
                 for w in &mut self.windows {
                     crate::ui::theme::apply(&w.egui_ctx, &self.profile, w.window.theme());
+                }
+                for wi in 0..self.windows.len() {
+                    self.with_window(wi, |w, env| w.apply_web_theme(env));
                 }
                 self.request_redraw_all();
             }
@@ -1306,7 +1312,7 @@ impl Running {
                     self.servo.network_manager().clear_cache();
                 }
                 self.refresh_page_context();
-                self.shared.toast("Datos de navegación borrados");
+                self.shared.toast(tr("Datos de navegación borrados"));
             }
             AppCmd::StartAssistant { text } => {
                 let idx = self.focused_index();
@@ -1339,7 +1345,7 @@ impl Running {
                     } else {
                         let _ = p
                             .reply
-                            .send(Err("El usuario ha denegado esta acción".into()));
+                            .send(Err(tr("El usuario ha denegado esta acción").into()));
                     }
                 }
                 self.request_redraw_all();
@@ -1414,9 +1420,9 @@ impl Running {
             Ok(Err(e)) => self
                 .shared
                 .toast(&format!("No se pudo instalar la extensión: {e:#}")),
-            Err(_) => self
-                .shared
-                .toast("No se pudo instalar la extensión: el archivo está dañado"),
+            Err(_) => self.shared.toast(tr(
+                "No se pudo instalar la extensión: el archivo está dañado",
+            )),
         }
         if let Some(label) = label {
             self.profile.store_busy.retain(|l| l != label);
@@ -1506,8 +1512,10 @@ impl Running {
                 }
                 Err(e) => {
                     self.profile.store_busy.retain(|l| *l != label);
-                    self.shared
-                        .toast(&format!("No se pudo descargar la extensión: {e}"));
+                    self.shared.toast(&trf(
+                        tr("No se pudo descargar la extensión: {e}"),
+                        &[("e", &e)],
+                    ));
                     self.request_redraw_all();
                 }
             }
@@ -1606,8 +1614,9 @@ impl Running {
         reply: tokio::sync::oneshot::Sender<CommandReply>,
     ) -> Option<(tokio::sync::oneshot::Sender<CommandReply>, CommandReply)> {
         use serde_json::json;
-        let no_tab =
-            || Err::<serde_json::Value, String>("No hay ninguna pestaña con ese id".to_string());
+        let no_tab = || {
+            Err::<serde_json::Value, String>(tr("No hay ninguna pestaña con ese id").to_string())
+        };
         let res: CommandReply = match cmd {
             BrowserCommand::ListTabs => {
                 let focused = self.focused_index();
@@ -1645,7 +1654,7 @@ impl Running {
                 });
                 match r {
                     Some(id) => Ok(json!({ "tab_id": id })),
-                    None => Err("No hay ventanas abiertas".into()),
+                    None => Err(tr("No hay ventanas abiertas").into()),
                 }
             }
             BrowserCommand::CloseTab { tab_id } => match self.find_tab(Some(tab_id)) {
@@ -1682,7 +1691,7 @@ impl Running {
                         Some(u) => {
                             Ok(json!({ "url": u.as_str(), "tab_id": self.windows[wi].tabs[ti].id }))
                         }
-                        None => Err("Dirección no válida".into()),
+                        None => Err(tr("Dirección no válida").into()),
                     }
                 }
                 None => no_tab(),
@@ -1703,7 +1712,7 @@ impl Running {
                         tab.load_status = LoadStatus::Started;
                         Ok(json!({ "ok": true }))
                     }
-                    _ => Err("No se puede ir atrás".into()),
+                    _ => Err(tr("No se puede ir atrás").into()),
                 }
             }
             BrowserCommand::GoForward { tab_id } => {
@@ -1715,7 +1724,7 @@ impl Running {
                         tab.load_status = LoadStatus::Started;
                         Ok(json!({ "ok": true }))
                     }
-                    _ => Err("No se puede ir adelante".into()),
+                    _ => Err(tr("No se puede ir adelante").into()),
                 }
             }
             BrowserCommand::Reload { tab_id } => {
@@ -1758,7 +1767,7 @@ impl Running {
                             });
                             return None;
                         }
-                        None => Err("La pestaña no está cargada".into()),
+                        None => Err(tr("La pestaña no está cargada").into()),
                     }
                 }
                 None => no_tab(),
@@ -1787,7 +1796,7 @@ impl Running {
                             });
                             return None;
                         }
-                        None => Err("La pestaña no está cargada".into()),
+                        None => Err(tr("La pestaña no está cargada").into()),
                     }
                 }
                 None => no_tab(),
@@ -1845,7 +1854,7 @@ impl Running {
                     .or_else(|| active.map(|a| a.1))
                     .unwrap_or_else(|| url.clone());
                 if url.is_empty() {
-                    Err("No hay URL que guardar".into())
+                    Err(tr("No hay URL que guardar").into())
                 } else {
                     match self.profile.bookmarks.add(
                         ferrosurf_core::bookmarks::TOOLBAR_ID,
@@ -2013,14 +2022,24 @@ impl ApplicationHandler<AppEvent> for App {
         // Shut Servo down while the display connection is still alive (windows and their
         // clipboards were destroyed in `quit`). Dropping it later, or not at all, crashes
         // in SpiderMonkey / Wayland destructors at process exit.
+        // Servo waits for every script thread without a timeout (a page stuck in a sync XHR
+        // kept the process alive forever): everything of ours is saved by now, so bound it.
+        let restart = self.restart.clone();
+        let watchdog =
+            crate::shutdown::Watchdog::arm(crate::shutdown::ENGINE_SHUTDOWN_DEADLINE, move || {
+                crate::shutdown::force_exit(restart)
+            });
+        let started = Instant::now();
         drop(self.state.take());
+        drop(watchdog);
+        log::debug!("Servo shut down in {:?}", started.elapsed());
     }
 }
 
-fn favicon_image(img: &servo::Image) -> Option<egui::ColorImage> {
+fn favicon_image(img: &servo::Image) -> Option<image::RgbaImage> {
     let (w, h) = (img.width as usize, img.height as usize);
     let data = img.data();
-    let rgba: Vec<u8> = match img.format {
+    let mut rgba: Vec<u8> = match img.format {
         servo::PixelFormat::RGBA8 => data.to_vec(),
         servo::PixelFormat::BGRA8 => data
             .as_chunks::<4>()
@@ -2045,10 +2064,8 @@ fn favicon_image(img: &servo::Image) -> Option<egui::ColorImage> {
     if rgba.len() < w * h * 4 || w == 0 || h == 0 {
         return None;
     }
-    Some(egui::ColorImage::from_rgba_unmultiplied(
-        [w, h],
-        &rgba[..w * h * 4],
-    ))
+    rgba.truncate(w * h * 4);
+    image::RgbaImage::from_raw(w as u32, h as u32, rgba)
 }
 
 fn resource_type(destination: &str, main_frame: bool) -> ResourceType {
@@ -2173,6 +2190,12 @@ fn spawn_self(args: &[&str]) {
 
 /// Open a URL in the focused window (used by the MCP host for `browser_open_tab`).
 pub fn _unused(_d: Disposition) {}
+
+/// Sets the UI language from `Settings::language` (`system`, `en` or `es`).
+fn apply_language(settings: &ferrosurf_core::Settings) {
+    let lang = LangPref::parse(&settings.language).resolve();
+    ferrosurf_core::i18n::set_lang(lang);
+}
 
 #[cfg(test)]
 mod tests {

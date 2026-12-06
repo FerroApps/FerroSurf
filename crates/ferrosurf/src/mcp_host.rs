@@ -1,6 +1,7 @@
 //! Native MCP: the browser as an MCP server for external agents, MCP client connections for
 //! the built-in assistant, and the assistant's agent loop.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -321,9 +322,9 @@ impl McpHost {
 pub fn describe_mutation(cmd: &ferrosurf_mcp::BrowserCommand) -> Option<String> {
     use ferrosurf_mcp::BrowserCommand as C;
     Some(match cmd {
-        C::OpenTab { url, .. } => format!("abrir una pestaña con «{url}»"),
-        C::CloseTab { tab_id } => format!("cerrar la pestaña {tab_id}"),
-        C::Navigate { url, .. } => format!("navegar a «{url}»"),
+        C::OpenTab { url, .. } => trf(tr("abrir una pestaña con «{url}»"), &[("url", &url)]),
+        C::CloseTab { tab_id } => trf(tr("cerrar la pestaña {tab_id}"), &[("tab_id", &tab_id)]),
+        C::Navigate { url, .. } => trf(tr("navegar a «{url}»"), &[("url", &url)]),
         C::EvaluateJs { script, .. } => {
             let s: String = script.chars().take(160).collect();
             format!("ejecutar JavaScript en la página (clic, escritura o script):\n{s}…")

@@ -2,6 +2,7 @@
 
 use egui::RichText;
 use egui_phosphor::regular as icon;
+use ferrosurf_core::i18n::{tr, trf};
 use ferrosurf_plugins::manifest::SettingKind;
 use ferrosurf_plugins::sdk::abi::SettingValue;
 
@@ -13,7 +14,7 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
     let host = env.profile.plugins.clone();
     let mut changed = false;
 
-    widgets::section(ui, "Plugins nativos");
+    widgets::section(ui, tr("Plugins nativos"));
     ui.label(
         RichText::new(
             "Los plugins nativos se escriben en Rust y se ejecutan como WebAssembly en un entorno \
@@ -26,8 +27,11 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
     );
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        if widgets::subtle_button(ui, &format!("{}  Instalar carpeta…", icon::FOLDER_OPEN))
-            .clicked()
+        if widgets::subtle_button(
+            ui,
+            &format!("{}  {}", icon::FOLDER_OPEN, tr("Instalar carpeta…")),
+        )
+        .clicked()
             && let Some(dir) = rfd::FileDialog::new().pick_folder()
         {
             report(env, host.install_from(&dir));
@@ -39,7 +43,7 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
         )
         .clicked()
             && let Some(file) = rfd::FileDialog::new()
-                .add_filter("Plugin de FerroSurf", &["ferroplug", "zip"])
+                .add_filter(tr("Plugin de FerroSurf"), &["ferroplug", "zip"])
                 .pick_file()
         {
             report(env, host.install_from(&file));
@@ -49,7 +53,9 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
             host.reload_all();
             changed = true;
         }
-        if widgets::subtle_button(ui, &format!("{}  Abrir carpeta", icon::FOLDER)).clicked() {
+        if widgets::subtle_button(ui, &format!("{}  {}", icon::FOLDER, tr("Abrir carpeta")))
+            .clicked()
+        {
             let _ = std::fs::create_dir_all(host.dir());
             crate::app::open_external(&host.dir().display().to_string());
         }
@@ -59,9 +65,9 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
     let plugins = host.list();
     if plugins.is_empty() {
         ui.label(
-            RichText::new(
+            RichText::new(tr(
                 "No hay plugins instalados. Consulta docs/plugins.md para crear uno con el SDK.",
-            )
+            ))
             .color(pal.text_dim),
         );
     }
@@ -84,20 +90,20 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .button(icon::TRASH)
-                            .on_hover_text("Desinstalar")
+                            .on_hover_text(tr("Desinstalar"))
                             .clicked()
                         {
                             if let Err(e) = host.uninstall(&m.id) {
-                                env.shared.toast(&format!("No se pudo desinstalar: {e}"));
+                                env.shared.toast(&trf(tr("No se pudo desinstalar: {e}"), &[("e", &e)]));
                             }
                             changed = true;
                         }
                         let mut on = p.enabled && !p.needs_reapproval;
-                        if ui.checkbox(&mut on, "Activo").changed() {
+                        if ui.checkbox(&mut on, tr("Activo")).changed() {
                             if on {
                                 // The permissions are listed right below: turning it on grants them.
                                 if let Err(e) = host.enable(&m.id, &m.permissions) {
-                                    env.shared.toast(&format!("No se pudo activar: {e}"));
+                                    env.shared.toast(&trf(tr("No se pudo activar: {e}"), &[("e", &e)]));
                                 }
                             } else {
                                 host.disable(&m.id);
@@ -112,7 +118,7 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
                 if p.needs_reapproval {
                     ui.label(
                         RichText::new(
-                            "Una actualización pide permisos nuevos: actívalo de nuevo para concederlos.",
+                            tr("Una actualización pide permisos nuevos: actívalo de nuevo para concederlos."),
                         )
                         .color(pal.danger)
                         .small(),
@@ -122,9 +128,9 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(if p.enabled {
-                            "Permisos concedidos:"
+                            tr("Permisos concedidos:")
                         } else {
-                            "Al activarlo podrá:"
+                            tr("Al activarlo podrá:")
                         })
                         .small(),
                     );
@@ -184,7 +190,7 @@ pub fn settings_page(ui: &mut egui::Ui, env: &mut Env, cmds: &mut Vec<Cmd>) -> b
                         if edited
                             && let Err(e) = host.set_setting(&m.id, &s.spec.key, value)
                         {
-                            env.shared.toast(&format!("Ajuste no válido: {e}"));
+                            env.shared.toast(&trf(tr("Ajuste no válido: {e}"), &[("e", &e)]));
                         }
                     }
                 }
@@ -211,6 +217,6 @@ fn report(env: &mut Env, r: Result<String, String>) {
         )),
         Err(e) => env
             .shared
-            .toast(&format!("No se pudo instalar el plugin: {e}")),
+            .toast(&trf(tr("No se pudo instalar el plugin: {e}"), &[("e", &e)])),
     }
 }

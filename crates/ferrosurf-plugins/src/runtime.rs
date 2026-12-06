@@ -4,6 +4,7 @@
 //! Same engine and settings as Ferrocord: function bodies are validated up
 //! front and translated lazily on first call, so unused code costs nothing.
 
+use ferrosurf_core::i18n::{tr, trf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ferrosurf_plugin_sdk::abi::{self, ABI_VERSION, IMPORT_MODULE, err};
@@ -55,10 +56,10 @@ pub enum Fault {
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::OutOfFuel => f.write_str("agotó su presupuesto de tiempo"),
+            Self::OutOfFuel => f.write_str(tr("agotó su presupuesto de tiempo")),
             Self::Trap(t) => write!(f, "se bloqueó ({t})"),
             Self::Abi(t) => write!(f, "incumplió la ABI de plugins ({t})"),
-            Self::Panic => f.write_str("bloqueó el host de plugins"),
+            Self::Panic => f.write_str(tr("bloqueó el host de plugins")),
         }
     }
 }
@@ -86,7 +87,7 @@ pub fn engine(created: &AtomicUsize) -> Engine {
 
 /// Compiles (validates) a module.
 pub fn compile(engine: &Engine, wasm: &[u8]) -> Result<Module, String> {
-    Module::new(engine, wasm).map_err(|e| format!("módulo inválido: {e}"))
+    Module::new(engine, wasm).map_err(|e| trf(tr("módulo inválido: {e}"), &[("e", &e)]))
 }
 
 /// Memory limits of one plugin's store.
@@ -198,7 +199,8 @@ impl Instance {
                 Some(_) => fault(&e),
                 None => Fault::Abi(e.to_string()),
             })?;
-        let get = |name: &str| Fault::Abi(format!("falta la exportación `{name}`"));
+        let get =
+            |name: &str| Fault::Abi(trf(tr("falta la exportación `{name}`"), &[("name", &name)]));
         let version: TypedFunc<(), i32> = inst
             .get_typed_func(&store, "fs_abi_version")
             .map_err(|_| get("fs_abi_version"))?;
@@ -279,6 +281,6 @@ impl Instance {
         let data = self.memory.data(&self.store);
         slice(data, p as i32, l as i32)
             .map(|s| Some(s.to_vec()))
-            .ok_or_else(|| Fault::Abi("salida fuera de los límites".into()))
+            .ok_or_else(|| Fault::Abi(tr("salida fuera de los límites").into()))
     }
 }

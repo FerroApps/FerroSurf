@@ -6,6 +6,7 @@
 //! The thread (and the wasm engine) only exist while at least one plugin
 //! is enabled.
 
+use ferrosurf_core::i18n::tr;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -258,7 +259,7 @@ fn run(shared: Shared, cfg: Config) {
     };
     for j in rest {
         if let Job::Hook(HookJob { reply: Some(r), .. }) = j {
-            r(Err("el motor de plugins se detuvo".into()));
+            r(Err(tr("el motor de plugins se detuvo").into()));
         }
     }
 }
@@ -377,7 +378,7 @@ impl Worker {
     /// a fault) and runs its `load` hook.
     fn ensure_instance(&mut self, id: &str) -> Result<(), String> {
         let Some(slot) = self.plugins.get_mut(id) else {
-            return Err("el plugin no está activo".into());
+            return Err(tr("el plugin no está activo").into());
         };
         if slot.instance.is_some() {
             return Ok(());
@@ -429,7 +430,7 @@ impl Worker {
     ) -> Result<Option<Vec<u8>>, String> {
         self.ensure_instance(id)?;
         let Some(inst) = self.plugins.get_mut(id).and_then(|s| s.instance.as_mut()) else {
-            return Err("el plugin no está activo".into());
+            return Err(tr("el plugin no está activo").into());
         };
         let r = catch_unwind(AssertUnwindSafe(|| inst.call(hook, payload, ctx, fuel)));
         match r {
@@ -500,7 +501,7 @@ impl Worker {
                                 plugin,
                                 response: HttpResponse {
                                     request_id,
-                                    error: Some("no se pudo iniciar la petición".into()),
+                                    error: Some(tr("no se pudo iniciar la petición").into()),
                                     ..Default::default()
                                 },
                             },

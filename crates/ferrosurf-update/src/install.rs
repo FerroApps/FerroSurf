@@ -13,6 +13,7 @@
 //!   `<name>.old` and the new one moved in; the `.old` files are deleted on
 //!   the next start.
 
+use ferrosurf_core::i18n::tr;
 use std::path::{Path, PathBuf};
 
 use crate::method::ScriptLayout;
@@ -262,7 +263,7 @@ pub fn install_script(
     }
     if !desktop_src.is_file() || !icon_src.is_file() {
         return Err(UpdateError::BadArchive(
-            "no desktop entry or icon in the release".into(),
+            tr("la versión no incluye entrada de escritorio ni icono").into(),
         ));
     }
     let (apps, icons, state) = (layout.apps_dir(), layout.icon_dir(), layout.state_dir());
@@ -439,7 +440,7 @@ impl TempDir {
             }
         }
         Err(UpdateError::Io(
-            "could not create a temporary folder".into(),
+            tr("no se pudo crear una carpeta temporal").into(),
         ))
     }
 

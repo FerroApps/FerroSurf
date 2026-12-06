@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Moves the pinned Servo revision (crates/ferrosurf/Cargo.toml) to a newer upstream commit and
+# refreshes Cargo.lock for the Servo packages only.
+#
+#   .github/scripts/servo-bump.sh            # latest commit of servo/servo `main`
+#   .github/scripts/servo-bump.sh <sha>      # a specific full commit SHA
+#
+# Prints the old and new revisions as `old=<sha>` / `new=<sha>` lines (also appended to
+# $GITHUB_OUTPUT when set). Exits 0 without touching anything when already up to date.
+set -euo pipefail
+
+manifest=crates/ferrosurf/Cargo.toml
+repo=https://github.com/servo/servo
+
+old=$(sed -nE 's|^servo = \{ git = "https://github.com/servo/servo", rev = "([0-9a-f]{40})".*|\1|p' "$manifest")
+if [ -z "$old" ]; then
+  echo "error: no pinned servo rev found in $manifest" >&2
+  exit 1
+fi
+
+new=${1:-}
+if [ -z "$new" ]; then
+  new=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+fi
+if ! [[ "$new" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "error: '$new' is not a full commit SHA" >&2
+  exit 1
+fi
+
+emit() {
+  echo "$1"
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$1" >> "$GITHUB_OUTPUT"; fi
+}
+emit "old=$old"
+emit "new=$new"
+
+if [ "$old" = "$new" ]; then
+  echo "Servo is already pinned to $new"
+  exit 0
+fi
+
+sed -i -E "s|(^servo = \{ git = \"https://github.com/servo/servo\", rev = \")$old\"|\1$new\"|" "$manifest"
+# Re-resolves the servo git source (and whatever its new manifests require, e.g. a newer stylo
+# rev); everything else in Cargo.lock stays as it is.
+cargo update -p servo

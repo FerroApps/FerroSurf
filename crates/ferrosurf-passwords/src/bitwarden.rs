@@ -2,6 +2,7 @@
 //! worker threads. The master password is passed through an environment variable and the
 //! session key through `BW_SESSION`, never on argv.
 
+use ferrosurf_core::i18n::tr;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -254,7 +255,7 @@ impl Bitwarden {
             bail!(
                 "{}",
                 if m.is_empty() {
-                    "No se pudo desbloquear"
+                    tr("No se pudo desbloquear")
                 } else {
                     m
                 }
@@ -409,7 +410,7 @@ impl Bitwarden {
             if edit_id.is_none() {
                 let _ = self.run_ok(&["delete", "item", &id], Some(session), &[], None);
             }
-            bail!("esta versión de bw no admite llaves de acceso");
+            bail!(tr("esta versión de bw no admite llaves de acceso"));
         }
         Ok(id)
     }

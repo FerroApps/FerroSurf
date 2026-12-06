@@ -2,6 +2,7 @@
 //! "unsorted"). Persisted as JSON; import/export in the Netscape HTML format every browser
 //! understands.
 
+use crate::i18n::{tr, trf};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -294,7 +295,10 @@ impl BookmarkStore {
                 children.insert(idx, node);
                 Ok(())
             }
-            _ => anyhow::bail!("parent {parent} is not a folder"),
+            _ => anyhow::bail!(trf(
+                tr("{parent} no es una carpeta"),
+                &[("parent", &parent)]
+            )),
         }
     }
 
@@ -312,14 +316,16 @@ impl BookmarkStore {
     pub fn remove(&mut self, id: BookmarkId) -> anyhow::Result<BookmarkNode> {
         anyhow::ensure!(
             id != TOOLBAR_ID && id != OTHER_ID,
-            "cannot remove a root folder"
+            tr("no se puede eliminar una carpeta raíz")
         );
         let node = self
             .data
             .toolbar
             .take(id)
             .or_else(|| self.data.other.take(id))
-            .ok_or_else(|| anyhow::anyhow!("no bookmark {id}"))?;
+            .ok_or_else(|| {
+                anyhow::anyhow!(trf(tr("no existe el marcador {id}"), &[("id", &id)]))
+            })?;
         self.changed();
         Ok(node)
     }
@@ -328,7 +334,7 @@ impl BookmarkStore {
         match self.get_mut(id) {
             Some(BookmarkNode::Bookmark(b)) => b.title = new_title.to_string(),
             Some(BookmarkNode::Folder { title, .. }) => *title = new_title.to_string(),
-            None => anyhow::bail!("no bookmark {id}"),
+            None => anyhow::bail!(trf(tr("no existe el marcador {id}"), &[("id", &id)])),
         }
         self.changed();
         Ok(())
@@ -347,7 +353,7 @@ impl BookmarkStore {
                 b.url = url.to_string();
                 b.tags = tags;
             }
-            _ => anyhow::bail!("no bookmark {id}"),
+            _ => anyhow::bail!(trf(tr("no existe el marcador {id}"), &[("id", &id)])),
         }
         self.changed();
         Ok(())
@@ -362,24 +368,26 @@ impl BookmarkStore {
     ) -> anyhow::Result<()> {
         anyhow::ensure!(
             id != TOOLBAR_ID && id != OTHER_ID,
-            "cannot move a root folder"
+            tr("no se puede mover una carpeta raíz")
         );
         if let Some(node) = self.get(id) {
             anyhow::ensure!(
                 !node.contains(new_parent),
-                "cannot move a folder into itself"
+                tr("no se puede mover una carpeta dentro de sí misma")
             );
         }
         anyhow::ensure!(
             matches!(self.get(new_parent), Some(BookmarkNode::Folder { .. })),
-            "target is not a folder"
+            tr("el destino no es una carpeta")
         );
         let node = self
             .data
             .toolbar
             .take(id)
             .or_else(|| self.data.other.take(id))
-            .ok_or_else(|| anyhow::anyhow!("no bookmark {id}"))?;
+            .ok_or_else(|| {
+                anyhow::anyhow!(trf(tr("no existe el marcador {id}"), &[("id", &id)]))
+            })?;
         self.insert(new_parent, node, index)?;
         self.changed();
         Ok(())
