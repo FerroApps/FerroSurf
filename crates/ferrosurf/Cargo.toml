@@ -29,7 +29,7 @@ time.workspace = true
 # Servo comes from upstream git at a pinned `main` commit (not crates.io): fixes land
 # here without waiting for a release. Bump with `.github/scripts/servo-bump.sh` (weekly
 # by `.github/workflows/servo-bump.yml`); see docs/servo.md.
-servo = { git = "https://github.com/servo/servo", rev = "34fde6787bc7a102dce922e9691a2674d29018f2", default-features = false, features = ["aws-lc-rs", "bundled", "clipboard", "harfrust", "js_jit", "subtlecrypto", "webgl", "brotli-compression-stream"] }
+servo = { git = "https://github.com/servo/servo", rev = "a50fb3f18caa693bf1055fe7d9885e4cf383034f", default-features = false, features = ["aws-lc-rs", "bundled", "clipboard", "harfrust", "js_jit", "subtlecrypto", "webgl", "brotli-compression-stream"] }
 winit = "0.30"
 egui = "0.36"
 egui-winit = { version = "0.36", default-features = false, features = ["clipboard", "links", "wayland", "x11"] }
