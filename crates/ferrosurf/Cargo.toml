@@ -48,6 +48,13 @@ rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "t
 arboard = "3"
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
 
+# HTML5 audio/video: Servo plays media through GStreamer (system libraries, see
+# .github/scripts/install-linux-deps.sh and install.sh). Linux only for now: without it
+# Servo uses a dummy backend and every <video>/<audio> stays black and silent. Same git
+# source and rev as above (servo-bump.sh moves both lines); Cargo merges the features.
+[target.'cfg(target_os = "linux")'.dependencies]
+servo = { git = "https://github.com/servo/servo", rev = "34fde6787bc7a102dce922e9691a2674d29018f2", default-features = false, features = ["media-gstreamer"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

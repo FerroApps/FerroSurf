@@ -178,5 +178,6 @@ esac
 
 say "Runtime libraries (usually already present on a desktop install):"
 say "  libxkbcommon0, libxkbcommon-x11-0 (X11 sessions), libwayland-client0, libfontconfig1, libfreetype6, libx11-6 and an OpenGL/EGL driver (Mesa: libegl1, libgl1)."
+say "  Audio and video: GStreamer >= 1.20 (libgstreamer1.0-0, gstreamer1.0-plugins-base, -good, -bad and gstreamer1.0-libav for H.264/AAC)."
 say "Connect an AI agent over MCP: add {\"command\": \"$BIN_PATH\", \"args\": [\"--mcp-stdio\"]} to its mcpServers config."
 say "Run it from your app menu or with: $CRATE"

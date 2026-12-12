@@ -19,6 +19,11 @@ servo = { git = "https://github.com/servo/servo", rev = "<sha de 40 caracteres>"
 - Dependencias de sistema: las mismas que antes (`.github/scripts/install-linux-deps.sh`,
   `install-windows-deps.ps1`). `mozjs_sys` descarga SpiderMonkey precompilado de las releases de
   servo/mozjs cuando existe para su versión y si no lo compila desde el código fuente.
+- Audio y vídeo HTML5 (solo Linux): una segunda entrada `servo` en
+  `[target.'cfg(target_os = "linux")'.dependencies]`, con el mismo `rev`, activa
+  `media-gstreamer`. Necesita GStreamer ≥ 1.20 al compilar (`libgstreamer*-dev`) y al ejecutar
+  (`gstreamer1.0-plugins-base/-good/-bad`, `gstreamer1.0-libav`). Sin ella Servo usa un backend
+  vacío y ningún `<video>` se reproduce. `servo-bump.sh` mueve las dos líneas a la vez.
 - La API de Servo para embebedores cambia con frecuencia: al subir de commit pueden hacer falta
   ajustes (delegados, eventos de entrada, `Opts`, `Preferences`).
 

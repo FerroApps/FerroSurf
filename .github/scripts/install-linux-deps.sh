@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build dependencies of Servo (and therefore FerroSurf) on Debian/Ubuntu.
+# GStreamer (>= 1.20) backs HTML5 audio/video (Servo's media-gstreamer feature).
 # Ubuntu 22.04 ships clang 14, whose headers break the bindgen run of Servo's
 # mozangle (WebGL); LLVM 18 comes from apt.llvm.org and is used for libclang.
 set -euo pipefail
@@ -9,7 +10,8 @@ sudo apt-get install -y --no-install-recommends \
   build-essential cmake python3 pkg-config curl lsb-release wget gnupg software-properties-common \
   libx11-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev \
   libfontconfig1-dev libfreetype6-dev libgl1-mesa-dev libegl1-mesa-dev \
-  libudev-dev libdbus-1-dev libssl-dev
+  libudev-dev libdbus-1-dev libssl-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgstreamer-plugins-bad1.0-dev
 if ! command -v "clang-$LLVM" >/dev/null 2>&1; then
   wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
   sudo bash /tmp/llvm.sh "$LLVM"
