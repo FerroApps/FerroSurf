@@ -312,6 +312,7 @@ impl App {
         let delegate = Rc::new(Delegate::default());
         servo.set_delegate(delegate.clone());
         let ucm = Rc::new(UserContentManager::new(&servo));
+        crate::web_style::install(&ucm);
 
         let runtime = self.runtime.clone();
         let mcp = McpHost::start(&runtime, &mut profile_data, wake.clone());

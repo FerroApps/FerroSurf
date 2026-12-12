@@ -17,6 +17,7 @@ mod store;
 mod tab;
 mod ui;
 mod updater;
+mod web_style;
 mod window;
 
 use std::path::PathBuf;
