@@ -295,6 +295,10 @@ impl App {
             // `new IntersectionObserver(..)` throw and e.g. DuckDuckGo Images renders an
             // empty results grid.
             prefs.dom_intersection_observer_enabled = true;
+            // Media Source Extensions (FerroServo): YouTube and most streaming players need
+            // MediaSource/SourceBuffer. Without a media backend that can decode (GStreamer on
+            // Linux) MediaSource.isTypeSupported() answers false, so sites fall back.
+            prefs.dom_media_source_enabled = true;
         }
         if profile_data.settings.enable_devtools {
             prefs.devtools_server_enabled = true;

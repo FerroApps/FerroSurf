@@ -1,10 +1,13 @@
 # CLAUDE.md
 
 ## Overview
-FerroSurf is a web browser in Rust (edition 2024) built on the Servo engine, taken from git
-(servo/servo `main`, pinned with `rev = "<sha>"` in `crates/ferrosurf/Cargo.toml`; not crates.io).
-Bump it with `.github/scripts/servo-bump.sh [sha]`; `servo-bump.yml` does it weekly and opens a PR
-from `chore/servo-bump` (see docs/servo.md). The chrome is winit + egui 0.36 (egui_glow); Servo
+FerroSurf is a web browser in Rust (edition 2024) built on the Servo engine, taken from git: our fork
+FerroApps/FerroServo, branch `ferrosurf` (upstream servo/servo `main` + our patches, e.g. Media Source
+Extensions behind `dom_media_source_enabled`), pinned with `rev = "<sha>"` in `crates/ferrosurf/Cargo.toml`
+(two entries, the Linux one adds `media-gstreamer`; not crates.io). Engine fixes go to FerroServo
+(feature branch -> PR into `ferrosurf`), never upstream. `servo-bump.yml` weekly rebases the fork
+(`ferroservo-rebase.sh`, secret `FERROSERVO_DEPLOY_KEY`) and bumps the rev (`servo-bump.sh [sha]`),
+opening a PR from `chore/servo-bump` (see docs/servo.md). The chrome is winit + egui 0.36 (egui_glow); Servo
 renders each tab into an `OffscreenRenderingContext` that egui composites through a GL paint callback. Native MCP:
 the browser is an MCP server (tools to drive tabs/pages) and an MCP client for the built-in
 AI assistant.
