@@ -6,6 +6,11 @@
 set -euo pipefail
 LLVM=18
 sudo apt-get update
+# GitHub's ubuntu-22.04 image ships libunwind-14-dev, which conflicts with the libunwind-dev
+# that libgstreamer1.0-dev needs ("held broken packages").
+if dpkg -s libunwind-14-dev >/dev/null 2>&1; then
+  sudo apt-get remove -y libunwind-14-dev
+fi
 sudo apt-get install -y --no-install-recommends \
   build-essential cmake python3 pkg-config curl lsb-release wget gnupg software-properties-common \
   libx11-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev \
