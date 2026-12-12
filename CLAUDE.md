@@ -88,3 +88,9 @@ Linux users run `install.sh` (`curl ... | sh`; `-s -- --uninstall`); test it wit
   SpiderMonkey's static destructors crash with Servo threads alive), starting a pending update
   restart first. Never add unbounded work after the windows close. Test:
   `xvfb-run -a cargo test -p ferrosurf --test quit_deadline` (skips without a display).
+- Servo has no response timeout, and while a top-level navigation waits for a response it drops
+  every other `load()`/`reload()` of that webview (a webview with no document yet logs "LoadUrl for
+  unknown browsing context"): the tab stayed blank forever. Load and reload tabs only through
+  `BrowserWindow::load_in_tab` / `reload_tab`, which replace the webview when the tab has no
+  document or its load got no document for `tab::LOAD_STALL` (`Tab::load_needs_new_webview`).
+  Servo reports only load status *changes* (a new or reloaded webview is already `Started`).
