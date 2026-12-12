@@ -512,8 +512,66 @@ impl BrowserWindow {
         if (zoom - 1.0).abs() > 0.001 {
             webview.set_page_zoom(zoom);
         }
-        self.tabs[idx].webview = Some(webview);
-        self.tabs[idx].load_status = LoadStatus::Started;
+        let tab = &mut self.tabs[idx];
+        tab.webview = Some(webview);
+        tab.committed = false;
+        tab.note_load_requested(Instant::now());
+    }
+
+    /// Load `url` in the tab at `idx`, through a new webview if Servo would drop the load
+    /// (see [`Tab::load_needs_new_webview`]).
+    pub fn load_in_tab(&mut self, env: &Env, idx: usize, url: Url) {
+        let now = Instant::now();
+        let tab = &mut self.tabs[idx];
+        if tab.webview.is_some() && tab.load_needs_new_webview(now) {
+            self.replace_webview(env, idx, url);
+        } else if let Some(w) = &tab.webview {
+            w.load(url.clone());
+            tab.url = Some(url);
+            tab.note_load_requested(now);
+        } else {
+            tab.url = Some(url);
+            self.wake_tab(env, idx);
+        }
+    }
+
+    /// Reload the tab at `idx`, through a new webview if Servo would drop the reload.
+    pub fn reload_tab(&mut self, env: &Env, idx: usize) {
+        let now = Instant::now();
+        let tab = &mut self.tabs[idx];
+        if tab.webview.is_some()
+            && tab.load_needs_new_webview(now)
+            && let Some(url) = tab.url.clone()
+        {
+            self.replace_webview(env, idx, url);
+        } else if let Some(w) = &tab.webview {
+            w.reload();
+            tab.note_load_requested(now);
+        }
+    }
+
+    /// Close the tab's webview, whose navigation is stuck, and load `url` in a new one.
+    fn replace_webview(&mut self, env: &Env, idx: usize, url: Url) {
+        log::info!("Replacing the webview of a tab whose navigation never got a response");
+        let tab = &mut self.tabs[idx];
+        let tab_id = tab.id;
+        if let Some(old) = tab.webview.take() {
+            env.delegate.forget_screen_geometry(old.id());
+        }
+        tab.url = Some(url);
+        self.controls.retain(|(t, _)| *t != tab_id);
+        self.wake_tab(env, idx);
+        let size = self.content_size();
+        if let Some(w) = &self.tabs[idx].webview {
+            if idx == self.active {
+                w.show();
+                w.resize(size);
+                w.set_focused(true);
+            } else {
+                w.hide();
+            }
+        }
+        self.needs_redraw = true;
     }
 
     pub fn new_tab_url(env: &Env) -> Url {
@@ -578,7 +636,7 @@ impl BrowserWindow {
         tab.opener = opener;
         self.configure_webview(env, &webview);
         tab.webview = Some(webview);
-        tab.load_status = LoadStatus::Started;
+        tab.note_load_requested(Instant::now());
         let idx = opener
             .and_then(|o| self.tab_index(o))
             .map(|i| i + 1)
@@ -691,13 +749,7 @@ impl BrowserWindow {
         match disposition {
             Disposition::CurrentTab if !self.tabs.is_empty() => {
                 let idx = self.active;
-                if self.tabs[idx].webview.is_none() {
-                    self.tabs[idx].url = Some(url);
-                    self.wake_tab(env, idx);
-                } else if let Some(w) = &self.tabs[idx].webview {
-                    w.load(url.clone());
-                    self.tabs[idx].url = Some(url);
-                }
+                self.load_in_tab(env, idx, url);
                 self.tabs[idx].omnibox_edit = None;
                 if let Some(w) = &self.tabs[idx].webview {
                     w.set_focused(true);
@@ -774,14 +826,14 @@ impl BrowserWindow {
                 self.chrome.select_all_omnibox = true;
             }
             Reload => {
-                if let Some(w) = &active_wv {
-                    w.reload();
+                if !self.tabs.is_empty() {
+                    self.reload_tab(env, self.active);
                 }
             }
             HardReload => {
-                if let Some(w) = &active_wv {
+                if active_wv.is_some() {
                     env.servo.network_manager().clear_cache();
-                    w.reload();
+                    self.reload_tab(env, self.active);
                 }
             }
             Stop => {
@@ -1027,11 +1079,8 @@ impl BrowserWindow {
                 }
             }
             Cmd::ReloadTab(id) => {
-                if let Some(w) = self
-                    .tab_index(id)
-                    .and_then(|i| self.tabs[i].webview.clone())
-                {
-                    w.reload();
+                if let Some(i) = self.tab_index(id) {
+                    self.reload_tab(env, i);
                 }
             }
             Cmd::FindInPage { query, forward } => {

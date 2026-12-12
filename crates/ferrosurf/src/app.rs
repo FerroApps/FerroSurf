@@ -839,6 +839,7 @@ impl Running {
             EngineEvent::LoadStatus(wv, status) => {
                 if let Some((wi, ti)) = self.find_webview(&wv) {
                     let tab = &mut self.windows[wi].tabs[ti];
+                    tab.note_load_progress();
                     if status == LoadStatus::Started {
                         tab.blocked_requests = 0;
                         tab.crashed = None;
@@ -1679,13 +1680,7 @@ impl Running {
                 Some((wi, ti)) => {
                     let r = self.with_window(wi, |w, env| {
                         let target = crate::window::interpret_input(env, &url)?;
-                        w.ensure_awake(env, ti);
-                        let tab = &mut w.tabs[ti];
-                        if let Some(wv) = &tab.webview {
-                            wv.load(target.clone());
-                        }
-                        tab.url = Some(target.clone());
-                        tab.load_status = LoadStatus::Started;
+                        w.load_in_tab(env, ti, target.clone());
                         Some(target)
                     });
                     match r.flatten() {
@@ -1730,11 +1725,7 @@ impl Running {
             }
             BrowserCommand::Reload { tab_id } => {
                 let (wi, ti) = self.find_tab(tab_id)?;
-                let tab = &mut self.windows[wi].tabs[ti];
-                if let Some(wv) = &tab.webview {
-                    wv.reload();
-                    tab.load_status = LoadStatus::Started;
-                }
+                self.with_window(wi, |w, env| w.reload_tab(env, ti));
                 Ok(json!({ "ok": true }))
             }
             BrowserCommand::WaitForLoad { tab_id, timeout_ms } => match self.find_tab(tab_id) {

@@ -659,7 +659,7 @@ fn toasts(ctx: &egui::Context, env: &mut Env, pal: &Palette) {
         .iter()
         .map(|(_, t)| {
             let age = t.elapsed().as_secs_f32();
-            if age < IN || age > LIFE - OUT {
+            if !(IN..=LIFE - OUT).contains(&age) {
                 0.016
             } else {
                 (LIFE - OUT - age).max(0.016)
