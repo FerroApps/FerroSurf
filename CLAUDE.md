@@ -82,8 +82,9 @@ Linux users run `install.sh` (`curl ... | sh`; `-s -- --uninstall`); test it wit
   the blocker side; never fake another browser's UA to work around engine gaps.
 - Dark web pages: Servo resolves system colours (`CanvasText`, `Field`, ...) for `color-scheme: normal`
   from the `prefers-color-scheme` theme, while its canvas stays white, so with "dark mode on web pages" every
-  page that never opted into dark mode drew light text on white. `app.rs` installs a user-origin
-  `:root { color-scheme: light }` (`USER_STYLESHEET`), which any author `color-scheme` overrides. Known gap:
+  page that never opted into dark mode drew light text on white. `web_style.rs` installs a user-origin
+  `:root { color-scheme: light }`, which any author `color-scheme` overrides, plus a user script that copies a
+  dark-capable `<meta name="color-scheme">` into an author rule (Servo ignores that meta in CSS). Known gap:
   a page that opts into dark but paints no background still gets the white canvas.
 - Quit (`App::quit` + `App::exiting`, `src/shutdown.rs`): our state (session, settings, history, MCP
   marker) is saved and the windows destroyed first (window gone in < 100 ms); then Servo is dropped,
