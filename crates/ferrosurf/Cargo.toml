@@ -26,10 +26,11 @@ parking_lot.workspace = true
 tokio.workspace = true
 time.workspace = true
 
-# Servo comes from upstream git at a pinned `main` commit (not crates.io): fixes land
-# here without waiting for a release. Bump with `.github/scripts/servo-bump.sh` (weekly
-# by `.github/workflows/servo-bump.yml`); see docs/servo.md.
-servo = { git = "https://github.com/servo/servo", rev = "34fde6787bc7a102dce922e9691a2674d29018f2", default-features = false, features = ["aws-lc-rs", "bundled", "clipboard", "harfrust", "js_jit", "subtlecrypto", "webgl", "brotli-compression-stream"] }
+# Servo comes from our fork FerroApps/FerroServo (branch `ferrosurf`: upstream servo/servo
+# `main` plus our patches, e.g. Media Source Extensions) at a pinned commit, not crates.io.
+# Bump with `.github/scripts/servo-bump.sh` (weekly by `.github/workflows/servo-bump.yml`,
+# which first rebases the fork with `ferroservo-rebase.sh`); see docs/servo.md.
+servo = { git = "https://github.com/FerroApps/FerroServo", rev = "10718595d88e1ad565042e2eed9622eb9d95fc40", default-features = false, features = ["aws-lc-rs", "bundled", "clipboard", "harfrust", "js_jit", "subtlecrypto", "webgl", "brotli-compression-stream"] }
 winit = "0.30"
 egui = "0.36"
 egui-winit = { version = "0.36", default-features = false, features = ["clipboard", "links", "wayland", "x11"] }
@@ -53,7 +54,7 @@ ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] 
 # Servo uses a dummy backend and every <video>/<audio> stays black and silent. Same git
 # source and rev as above (servo-bump.sh moves both lines); Cargo merges the features.
 [target.'cfg(target_os = "linux")'.dependencies]
-servo = { git = "https://github.com/servo/servo", rev = "34fde6787bc7a102dce922e9691a2674d29018f2", default-features = false, features = ["media-gstreamer"] }
+servo = { git = "https://github.com/FerroApps/FerroServo", rev = "10718595d88e1ad565042e2eed9622eb9d95fc40", default-features = false, features = ["media-gstreamer"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
