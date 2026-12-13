@@ -12,9 +12,14 @@ set -euo pipefail
 manifest=crates/ferrosurf/Cargo.toml
 repo=https://github.com/servo/servo
 
-old=$(sed -nE 's|^servo = \{ git = "https://github.com/servo/servo", rev = "([0-9a-f]{40})".*|\1|p' "$manifest")
+old=$(sed -nE 's|^servo = \{ git = "https://github.com/servo/servo", rev = "([0-9a-f]{40})".*|\1|p' "$manifest" | sort -u)
 if [ -z "$old" ]; then
   echo "error: no pinned servo rev found in $manifest" >&2
+  exit 1
+fi
+# The Linux-only `servo` entry (media-gstreamer) must stay on the same rev as the main one.
+if [ "$(printf '%s\n' "$old" | wc -l)" -ne 1 ]; then
+  echo "error: the servo entries in $manifest pin different revs:" $old >&2
   exit 1
 fi
 
