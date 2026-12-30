@@ -385,7 +385,7 @@ impl DownloadManager {
                 total += t;
             }
         }
-        (total > 0).then(|| got as f32 / total as f32)
+        (total > 0).then_some(got as f32 / total as f32)
     }
 
     /// Open a downloaded file with the system default application.

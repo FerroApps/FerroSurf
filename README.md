@@ -103,11 +103,10 @@ cargo build --release -p ferrosurf
 La primera compilación tarda (Servo + SpiderMonkey). Las siguientes son incrementales.
 
 **Servo desde git.** FerroSurf no usa las versiones de crates.io: `crates/ferrosurf/Cargo.toml` fija
-`servo` a un commit de [servo/servo](https://github.com/servo/servo) `main` (`rev = "…"`), para
-recibir correcciones del motor sin esperar a una publicación. Para subirlo a mano:
-`.github/scripts/servo-bump.sh` (último `main`) o `.github/scripts/servo-bump.sh <sha>`. El workflow
-`servo-bump.yml` lo hace cada semana y abre un PR desde `chore/servo-bump`. Detalles en
-[docs/servo.md](docs/servo.md).
+`servo` a un commit de nuestro fork [FerroServo](https://github.com/FerroApps/FerroServo) (rama
+`ferrosurf`: [servo/servo](https://github.com/servo/servo) `main` más nuestros parches, como Media
+Source Extensions). El workflow `servo-bump.yml` rebasa el fork sobre el último `main` de Servo cada
+semana y abre un PR desde `chore/servo-bump`. Detalles en [docs/servo.md](docs/servo.md).
 
 ## Uso
 

@@ -2,7 +2,7 @@
 
 use ferrosurf_core::i18n::tr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use servo::{LoadStatus, WebView};
 use url::Url;
@@ -35,6 +35,10 @@ pub struct NetEntry {
 }
 
 pub const DEVTOOLS_LOG_CAP: usize = 2000;
+
+/// How long a load or reload we asked for may go without a new document before the next
+/// one replaces the webview (see [`Tab::load_needs_new_webview`]).
+pub const LOAD_STALL: Duration = Duration::from_secs(5);
 
 impl Tab {
     pub fn push_console(&mut self, level: &str, message: String) {
@@ -87,6 +91,12 @@ pub struct Tab {
     pub console: std::collections::VecDeque<ConsoleEntry>,
     /// Network requests seen for this tab (newest last), for the DevTools panel.
     pub network: std::collections::VecDeque<NetEntry>,
+    /// Servo has created a document in this tab's webview. Until then the webview has no
+    /// browsing context and Servo drops `load()` and `reload()` ("LoadUrl for unknown
+    /// browsing context").
+    pub committed: bool,
+    /// When we last asked the webview to load or reload, if no new document started since.
+    pub pending_load: Option<Instant>,
 }
 
 impl Tab {
@@ -115,6 +125,37 @@ impl Tab {
             blocked_requests: 0,
             console: Default::default(),
             network: Default::default(),
+            committed: false,
+            pending_load: None,
+        }
+    }
+
+    /// Record that we asked the webview to load or reload.
+    pub fn note_load_requested(&mut self, now: Instant) {
+        self.pending_load = Some(now);
+        self.load_status = LoadStatus::Started;
+    }
+
+    /// Record a load status change of the webview's document. Servo only reports changes,
+    /// and a new or reloaded webview already counts as `Started`, so the first event of its
+    /// new document is often `HeadParsed`: any status means a document is there.
+    pub fn note_load_progress(&mut self) {
+        self.committed = true;
+        self.pending_load = None;
+    }
+
+    /// Whether a new load or reload must replace the webview instead of going through it.
+    ///
+    /// Servo has no timeouts for a response that never comes, and while a top-level
+    /// navigation waits for one it silently drops every other navigation of that webview:
+    /// typing the address again or reloading did nothing and the tab stayed blank forever.
+    /// A webview without any document drops them all; one with a document drops them while
+    /// the earlier load is pending, so after [`LOAD_STALL`] the next attempt starts over.
+    pub fn load_needs_new_webview(&self, now: Instant) -> bool {
+        match self.pending_load {
+            None => false,
+            Some(_) if !self.committed => true,
+            Some(since) => now.saturating_duration_since(since) >= LOAD_STALL,
         }
     }
 
@@ -165,5 +206,41 @@ impl Tab {
         self.url
             .as_ref()
             .and_then(|u| u.host_str().map(str::to_string))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_load_goes_through_a_webview_that_is_not_waiting() {
+        let mut tab = Tab::new(None);
+        let now = Instant::now();
+        tab.note_load_progress();
+        assert!(!tab.load_needs_new_webview(now));
+        // A load we just asked for may still be on its way: the next one reuses the webview.
+        tab.note_load_requested(now);
+        assert!(!tab.load_needs_new_webview(now + Duration::from_millis(500)));
+        tab.note_load_progress();
+        assert!(!tab.load_needs_new_webview(now + LOAD_STALL * 2));
+    }
+
+    #[test]
+    fn a_webview_without_a_document_is_replaced() {
+        let mut tab = Tab::new(None);
+        let now = Instant::now();
+        tab.note_load_requested(now);
+        assert!(tab.load_needs_new_webview(now));
+    }
+
+    #[test]
+    fn a_stuck_load_is_replaced_after_the_stall_time() {
+        let mut tab = Tab::new(None);
+        let now = Instant::now();
+        tab.note_load_progress();
+        tab.note_load_requested(now);
+        assert!(!tab.load_needs_new_webview(now + LOAD_STALL / 2));
+        assert!(tab.load_needs_new_webview(now + LOAD_STALL));
     }
 }

@@ -1,9 +1,11 @@
 name: Servo bump
 
-# Keeps FerroSurf on an up-to-date upstream Servo: once a week (and on demand) it moves the
-# pinned `servo` git rev in crates/ferrosurf/Cargo.toml to the newest commit of servo/servo
-# `main`, pushes the result to the fixed branch `chore/servo-bump` and opens (or refreshes) a
-# pull request into `development`. See docs/servo.md.
+# Keeps FerroSurf on an up-to-date Servo: once a week (and on demand) it rebases our fork's
+# `ferrosurf` branch (FerroApps/FerroServo: upstream servo/servo plus our patches) onto the newest
+# servo/servo `main` (ferroservo-rebase.sh, pushes with the FERROSERVO_DEPLOY_KEY secret), then
+# moves the pinned `servo` git rev in crates/ferrosurf/Cargo.toml to the rebased head, pushes the
+# result to the fixed branch `chore/servo-bump` and opens (or refreshes) a pull request into
+# `development`. See docs/servo.md. A rebase conflict fails the job: rebase the fork by hand.
 #
 # CI for that PR: pushes and pull requests made with GITHUB_TOKEN do not start other workflows,
 # so the `pull_request` trigger of ci.yml never fires for this PR. workflow_dispatch is the
@@ -20,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       rev:
-        description: "Servo commit SHA to pin (empty = latest servo/servo main)"
+        description: "servo/servo commit SHA to rebase FerroServo onto (empty = latest main)"
         required: false
         default: ""
 
@@ -48,29 +50,47 @@ jobs:
         with:
           ref: ${{ env.BASE }}
       - uses: dtolnay/rust-toolchain@stable
+      - name: Rebase FerroServo onto upstream Servo
+        id: fork
+        env:
+          REV: ${{ inputs.rev }}
+          DEPLOY_KEY: ${{ secrets.FERROSERVO_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::secret FERROSERVO_DEPLOY_KEY (write deploy key of FerroApps/FerroServo) is not set"
+            exit 1
+          fi
+          eval "$(ssh-agent -s)"
+          ssh-add - <<< "$DEPLOY_KEY"
+          mkdir -p ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          .github/scripts/ferroservo-rebase.sh "$REV"
+          ssh-agent -k >/dev/null
       - name: Bump the pinned Servo rev
         id: bump
         env:
-          REV: ${{ inputs.rev }}
-        run: .github/scripts/servo-bump.sh "$REV"
+          HEAD: ${{ steps.fork.outputs.head }}
+        run: .github/scripts/servo-bump.sh "$HEAD"
       - name: Push and open the pull request
         if: steps.bump.outputs.old != steps.bump.outputs.new
         env:
           OLD: ${{ steps.bump.outputs.old }}
           NEW: ${{ steps.bump.outputs.new }}
+          UPSTREAM: ${{ steps.fork.outputs.upstream }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
           git add crates/ferrosurf/Cargo.toml Cargo.lock
-          git commit -m "chore(deps): bump Servo to servo/servo@${NEW:0:12}"
+          git commit -m "chore(deps): bump Servo to FerroServo@${NEW:0:12} (servo/servo@${UPSTREAM:0:12})"
           git push --force origin "$BRANCH"
 
           body=$(cat <<EOF
-          Moves the pinned Servo revision from servo/servo@${OLD} to servo/servo@${NEW}.
+          Moves the pinned Servo revision from FerroApps/FerroServo@${OLD} to FerroApps/FerroServo@${NEW}:
+          the fork's \`ferrosurf\` branch rebased onto servo/servo@${UPSTREAM}.
 
-          Upstream changes: https://github.com/servo/servo/compare/${OLD}...${NEW}
+          Upstream commits: https://github.com/servo/servo/commits/${UPSTREAM}
 
           Opened by the \`Servo bump\` workflow (\`.github/workflows/servo-bump.yml\`). PRs made with
           GITHUB_TOKEN do not trigger \`pull_request\` workflows, so the bump workflow dispatched
@@ -81,10 +101,10 @@ jobs:
           number=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&base=$BASE&state=open" --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh api -X PATCH "repos/$REPO/pulls/$number" \
-              -f title="chore(deps): bump Servo to ${NEW:0:12}" -f body="$body" >/dev/null
+              -f title="chore(deps): bump Servo to servo/servo@${UPSTREAM:0:12}" -f body="$body" >/dev/null
             echo "Updated PR #$number"
           else
-            gh api "repos/$REPO/pulls" -f title="chore(deps): bump Servo to ${NEW:0:12}" \
+            gh api "repos/$REPO/pulls" -f title="chore(deps): bump Servo to servo/servo@${UPSTREAM:0:12}" \
               -f head="$BRANCH" -f base="$BASE" -f body="$body" --jq '.html_url'
           fi
       - name: Run CI on the bump branch

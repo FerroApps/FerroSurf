@@ -120,7 +120,7 @@ pub fn render_about(ctx: &PageContext) -> String {
         .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
         .replace(
             "{{ENGINE}}",
-            concat!("Servo (main @ ", env!("FERROSURF_SERVO_REV"), ")"),
+            concat!("Servo (FerroServo @ ", env!("FERROSURF_SERVO_REV"), ")"),
         )
         .replace(
             "{{PLATFORM}}",

@@ -1,10 +1,13 @@
 # CLAUDE.md
 
 ## Overview
-FerroSurf is a web browser in Rust (edition 2024) built on the Servo engine, taken from git
-(servo/servo `main`, pinned with `rev = "<sha>"` in `crates/ferrosurf/Cargo.toml`; not crates.io).
-Bump it with `.github/scripts/servo-bump.sh [sha]`; `servo-bump.yml` does it weekly and opens a PR
-from `chore/servo-bump` (see docs/servo.md). The chrome is winit + egui 0.36 (egui_glow); Servo
+FerroSurf is a web browser in Rust (edition 2024) built on the Servo engine, taken from git: our fork
+FerroApps/FerroServo, branch `ferrosurf` (upstream servo/servo `main` + our patches, e.g. Media Source
+Extensions behind `dom_media_source_enabled`), pinned with `rev = "<sha>"` in `crates/ferrosurf/Cargo.toml`
+(two entries, the Linux one adds `media-gstreamer`; not crates.io). Engine fixes go to FerroServo
+(feature branch -> PR into `ferrosurf`), never upstream. `servo-bump.yml` weekly rebases the fork
+(`ferroservo-rebase.sh`, secret `FERROSERVO_DEPLOY_KEY`) and bumps the rev (`servo-bump.sh [sha]`),
+opening a PR from `chore/servo-bump` (see docs/servo.md). The chrome is winit + egui 0.36 (egui_glow); Servo
 renders each tab into an `OffscreenRenderingContext` that egui composites through a GL paint callback. Native MCP:
 the browser is an MCP server (tools to drive tabs/pages) and an MCP client for the built-in
 AI assistant.
@@ -80,6 +83,12 @@ Linux users run `install.sh` (`curl ... | sh`; `-s -- --uninstall`); test it wit
   (default on, applied in `app.rs` when Servo is built) turns on IntersectionObserver; check the
   prefs before blaming the blocker. `blocker::tests::builtin_list_allows_duckduckgo_images` guards
   the blocker side; never fake another browser's UA to work around engine gaps.
+- Dark web pages: Servo resolves system colours (`CanvasText`, `Field`, ...) for `color-scheme: normal`
+  from the `prefers-color-scheme` theme, while its canvas stays white, so with "dark mode on web pages" every
+  page that never opted into dark mode drew light text on white. `web_style.rs` installs a user-origin
+  `:root { color-scheme: light }`, which any author `color-scheme` overrides, plus a user script that copies a
+  dark-capable `<meta name="color-scheme">` into an author rule (Servo ignores that meta in CSS). Known gap:
+  a page that opts into dark but paints no background still gets the white canvas.
 - Quit (`App::quit` + `App::exiting`, `src/shutdown.rs`): our state (session, settings, history, MCP
   marker) is saved and the windows destroyed first (window gone in < 100 ms); then Servo is dropped,
   which flushes cookies/HSTS but waits for every script thread WITHOUT a timeout (a page in a sync
@@ -88,3 +97,9 @@ Linux users run `install.sh` (`curl ... | sh`; `-s -- --uninstall`); test it wit
   SpiderMonkey's static destructors crash with Servo threads alive), starting a pending update
   restart first. Never add unbounded work after the windows close. Test:
   `xvfb-run -a cargo test -p ferrosurf --test quit_deadline` (skips without a display).
+- Servo has no response timeout, and while a top-level navigation waits for a response it drops
+  every other `load()`/`reload()` of that webview (a webview with no document yet logs "LoadUrl for
+  unknown browsing context"): the tab stayed blank forever. Load and reload tabs only through
+  `BrowserWindow::load_in_tab` / `reload_tab`, which replace the webview when the tab has no
+  document or its load got no document for `tab::LOAD_STALL` (`Tab::load_needs_new_webview`).
+  Servo reports only load status *changes* (a new or reloaded webview is already `Started`).
